@@ -167,8 +167,8 @@ Still to do:
 
 ### C. After the demo
 
-Presets (gaming / movie / ambient), letterbox detection, multi-zone, then Android: React Native reusing the core,
-`SyncSession` and the renderer's `model/` helpers.
+Presets (gaming / movie / ambient), letterbox detection and multi-zone follow the desktop demo.
+The [Android phone port](ANDROID_DEVELOPMENT_PLAN.md) runs in parallel with the desktop MVP and reuses the core and `SyncSession`.
 
 ## Verification (each step)
 

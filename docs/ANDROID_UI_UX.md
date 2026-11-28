@@ -1,0 +1,51 @@
+# Android phone UI and UX
+
+**Design target.** A person wants their room to follow whatever they watch on their phone. First use should get them from an unfamiliar bulb IP to a working light. On later visits, the main action should be one thumb tap away. During playback the notification provides the fastest way to stop.
+
+## Two views
+
+Home owns sync and tuning. **Choose bulb** opens a full-height selection view so the keyboard, search results and large text have room. Android Back returns to Home. Leaving Home during sync keeps the foreground service running. Opening its notification returns to the active controls. The first release uses these two views without a tab bar.
+
+```text
+Home · running                      Choose bulb · search complete
+┌──────────────────────────────┐    ┌──────────────────────────────┐
+│ I’m bien light               │    │ ‹  Choose bulb               │
+│                              │    │                              │
+│ ● Syncing                    │    │ Bulbs on this Wi-Fi          │
+│ Living room · 192.168.1.42   │    │ Living room                  │
+│ ▪ Last sent color            │    │ 192.168.1.42                 │
+│                              │    │ [ Test and use this bulb ]   │
+│ Brightness limit       80%   │    │ Test briefly changes color.  │
+│ ━━━━━━━━━━━●━━━              │    │                              │
+│ Response speed         70%   │    │ [ Search again ]             │
+│ Gentle ━━━━━━━●━━━━ Fast     │    │                              │
+│                              │    │ Enter IP address             │
+│ [        Stop sync        ]  │    │ [ 192.168.1.42            ]  │
+└──────────────────────────────┘    └──────────────────────────────┘
+```
+
+Names, addresses and values above are illustrative. Use a known device name if available and otherwise show “WiZ bulb” with its IP. A read-only thumbnail of the captured screen would expose what the user is watching. Show only a small output-color swatch calculated from the most recent sent frame. Keep its surrounding area neutral to limit feedback when Home itself is captured.
+
+## Tasks and screen states
+
+| Situation | What the person sees and can do |
+| --- | --- |
+| First launch | Home says “Choose a WiZ bulb” with **Choose bulb** as its primary action. Explain that phone and bulb need the same Wi-Fi. Request LAN permission when discovery or direct connection needs it. |
+| Choosing a bulb | Show searching, results and **Enter IP address**. Keep manual entry available after an empty search. Validate IPv4 inline and preserve the entry on a retry. **Test and use this bulb** explains the brief color change before running the readiness check. Save the selected bulb after success. |
+| Ready | Show the chosen bulb, **Change bulb**, tuning and **Start sync**. A short sentence explains that Android will ask which screen or app to share. Start opens the system dialog. Cancel returns to Ready with settings intact. |
+| Starting and stopping | Identify the pending action with text. Coalesce repeated taps. A stop request during startup cancels the pending session. When stopping, show “Stopping sync…” until cleanup finishes. |
+| Running | Show **Syncing**, the chosen bulb, live tuning and **Stop sync**. Changing bulbs requires stopping the current session. The notification names the app, says “Screen sync is running” and offers **Stop**. Returning from playback shows the current state immediately. |
+| Finished or interrupted | On normal completion show “Sync stopped”. If Android revoked sharing, say “Screen sharing ended” and offer **Start again**. A missing initial snapshot gets a visible warning that the previous bulb state is unavailable. Failed restoration gets a persistent message advising the user to check the bulb. |
+
+**Recovery copy follows the evidence.** An empty discovery result offers **Search again** and **Enter IP address**. A denied LAN permission offers settings and retry. A timeout asks the user to check Wi-Fi and bulb power. A signing-required verdict points to **WiZ → Settings → Security → Allow local communication / Allow All Control**. A white-only device explains that RGB sync needs a color bulb. Distinguish “Bulb didn’t confirm the test” from a rejected command. A black capture frame alone cannot identify protected playback. [Readiness verdicts](../packages/core/src/wiz/check.ts)
+
+## Tuning and visual design
+
+- **Brightness limit** shows the maximum bulb dimming percentage, from 10 to 100, initially 100. A cap of 80% lets dark scenes stay dim. **Response speed** maps 1–100% to the core smoothing coefficient 0.01–1.00, initially 70%. Moving toward **Fast** reaches the new color sooner. Apply each completed adjustment live, preserve other calibration fields and save the setting. This avoids restarting the engine for every slider pixel. [Calibration](../packages/core/src/color/calibration.ts) · [Sync options](../packages/core/src/sync/engine.ts)
+- **Palette.** Use the desktop's neutral background `#111214`, surface `#17181B`, primary text `#F2F2F4` and secondary text `#9A9DA5`. Pair ready green `#9FDCB4` and warning amber `#F2C48D` with status words. Use a high-contrast neutral primary button and reserve scene color for the swatch. [Desktop design tokens](../apps/desktop/src/renderer/src/styles.css)
+- **Layout.** Use Android system sans (Roboto by default), 24sp screen titles, 16sp body/actions and 14sp supporting text. Use 16dp side padding, 24dp between sections and at least 48dp touch targets. Place the primary action above the bottom system inset. Allow scrolling on short or landscape displays and when the keyboard opens.
+- **Accessibility.** Read the current status and bulb before the controls. Give sliders labels, current values and accessibility increment/decrement actions. Announce session transitions once. Keep frame updates silent. Maintain text scaling, visible focus and adequate contrast in every state. Respect reduced motion and keep the swatch static when motion reduction is enabled.
+
+## Design acceptance
+
+Walk through first launch, empty discovery, manual entry, failed test, denied capture, successful start, notification Stop and restoration warning. Repeat with TalkBack, large text, landscape and the keyboard open. Verify the primary action stays reachable and status remains understandable without color. On a real phone, leave for another app, reopen Home and change tuning. The same session should still own the bulb and restore its starting state when stopped. [Device test plan](ANDROID_TEST_PLAN.md)

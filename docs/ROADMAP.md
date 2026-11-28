@@ -161,6 +161,8 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
 
 **Android (`apps/android`)**
 
+The phone APK runs in parallel with the desktop MVP. Follow the [Android development plan](ANDROID_DEVELOPMENT_PLAN.md) and [Android test plan](ANDROID_TEST_PLAN.md). The first release covers one WiZ bulb and basic tuning. Android TV follows phone acceptance.
+
 - [ ] React Native app reusing `@ambientlight/core` and shared UI
 - [ ] UDP through `react-native-udp` (implements the core's `UdpSocket`)
 - [ ] Kotlin native module: `MediaProjection` in a foreground service, downscaled RGB streamed to TypeScript.

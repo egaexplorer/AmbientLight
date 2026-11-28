@@ -15,8 +15,8 @@ Capture screen  ->  Downscale + average color  ->  Calibrate + smooth  ->  UDP s
 ```
 
 **Status:** Phases 1–2 work end to end in the PC command-line app (capture, average, calibrate,
-smooth, throttle, send, restore on exit). Phase 3 (calibrating on real hardware) is in progress, and Phase 4
-(Windows desktop app, then Android app) has started: the [desktop app](#desktop-app-windows)'s demo flow is built and
+smooth, throttle, send, restore on exit). Phase 3 (calibrating on real hardware) is in progress. Phase 4 includes
+the desktop MVP and a parallel [Android phone development plan](docs/ANDROID_DEVELOPMENT_PLAN.md). The [desktop app](#desktop-app-windows)'s demo flow is built and
 works with a real bulb (20 FPS, the same colors as the CLI, restore on stop and on quit). Film looks are built and tested on live APIs, real film frames and a fake bulb, not yet judged on a real bulb.
 Game looks reuse the film looks' colors; their lookup is tested on live Wikipedia, and the fast speed felt right on a real bulb.
 AI tuning of a look is built and tested with fakes and live summaries, not yet with a real AI answer.

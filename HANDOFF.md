@@ -29,7 +29,7 @@ map, MVP plan) is in [docs/HANDOFF_DESKTOP.md](docs/HANDOFF_DESKTOP.md). This fi
 | AI look tuning (Gemini or Groq) | Built, on `main` | Fakes and live summaries only. **No real AI answer yet**: `.env` has empty keys, so the model id `gemini-3.5-flash-lite` and the prompt are unproven |
 | Desktop keyboard shortcuts for looks | Built, on local `main` | Unit tests and the browser preview. Manual testing in the running app is pending |
 | Rain signal (`npm run rain`) | Parked option | Live weather data, fake bulb |
-| Android app | Not started | |
+| Android phone app | Parallel track planned, implementation pending | Windows baseline passed 253 tests on 2026-11-28. Phone and bulb acceptance pending |
 
 **Deadlines**
 
@@ -119,8 +119,10 @@ npm run check-bulb                   # must end with "Ready"
 power, Tuning page that applies live, display picker, tray, Diagnostics, About with data credits, CLI `sync` on
 `SyncSession`, NSIS installer. Then a `desktopCapturer` benchmark against GDI. Freeze 12-11, demo 12-12.
 
-**C. After the demo:** presets, letterbox detection, HUD and center weighting for games, night watching, Android
-(React Native reusing the core). Bardi/Tuya bulbs stay a docs-only backlog item until the WiZ work is done.
+**Parallel Android track (updated 2026-11-29).** Start with an installable phone workspace and a shared-core smoke test. The first hardware milestone is a phone reading, changing and restoring one WiZ bulb. Follow the [Android development plan](docs/ANDROID_DEVELOPMENT_PLAN.md) and [Android test plan](docs/ANDROID_TEST_PLAN.md) through the private APK release.
+
+**C. After the demo:** presets, letterbox detection, HUD and center weighting for games, and night watching.
+Bardi/Tuya bulbs stay a docs-only backlog item until the WiZ work is done.
 
 ## 5. What to read first
 
