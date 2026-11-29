@@ -1,6 +1,6 @@
 # Android debug app
 
-The standalone APK (version 1.4, code 5) can sync one WiZ bulb to the screen and run a separate bulb test by IPv4 address. Join the same LAN and enable WiZ local communication and Allow All Control.
+The standalone APK (version 1.5, code 6) can sync one WiZ bulb to the screen and run a separate bulb test by IPv4 address. Join the same LAN and enable WiZ local communication and Allow All Control.
 
 ## Run on Windows
 
@@ -37,7 +37,7 @@ Tap **Find bulbs**, then select a result to fill in its IP. Search only reads st
 
 Select a discovered bulb or enter its current IPv4 address. Tap **Start sync** and choose what to share in Android’s screen-sharing dialog. Choose **Share entire screen** to follow the screen as you switch between apps. When the controls say the bulb is syncing, open the app you want to follow. The APK contains the JavaScript bundle.
 
-Reopen I'm bien light to see the running session. Tap **Stop sync**, use **Stop** in the ongoing notification, or end sharing with the Android sharing indicator. The app stops sending colors and sends the bulb’s saved state. For hardware verification, read it back with the state command in the [Android test plan](../../docs/ANDROID_TEST_PLAN.md#prepare-two-test-targets). Allow notifications to see the app’s Stop action.
+Reopen I'm bien light to see the running session. Tap **Stop sync**, use **Stop** in the ongoing notification, or end sharing with the Android sharing indicator. Turning the screen off also ends sync. The app stops sending colors, sends the bulb’s saved state, and checks the next bulb reply before confirming restoration. If the controls say it could not verify the bulb, check the bulb in the WiZ app. Force-stopping the app can interrupt restoration. Allow notifications to see the app’s Stop action. [Android test plan](../../docs/ANDROID_TEST_PLAN.md#prepare-two-test-targets)
 
 ## Diagnostics
 

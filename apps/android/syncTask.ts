@@ -1,6 +1,6 @@
-import {SyncSession, WizLight, type FrameReport, type ScreenCapturer} from '@ambientlight/core';
+import {SyncSession, WizLight, type FrameReport, type ScreenCapturer, type SetPilotParams} from '@ambientlight/core';
 import {Buffer} from 'buffer';
-import {snapshot} from './testBulb';
+import {snapshot, verifyBulbRestore} from './testBulb';
 import {capture} from './screenCapture';
 import {openSocket} from './udp';
 
@@ -8,7 +8,11 @@ class CaptureStopped extends Error {}
 
 export async function runSync({runId, host}: {runId: number; host: string}) {
   let stopping = false;
-  const stop = capture.waitForStop(runId).then(() => { stopping = true; });
+  let detail = 'Screen sync stopped.';
+  const stop = capture.waitForStop(runId).then(reason => {
+    stopping = true;
+    detail = reason;
+  });
   const capturer: ScreenCapturer = {
     async capture() {
       const frame = await capture.latestFrame(runId);
@@ -18,8 +22,9 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
   };
 
   let socket: Awaited<ReturnType<typeof openSocket>> | undefined;
+  let light: WizLight | undefined;
   let session: SyncSession | undefined;
-  let detail = 'Screen sync stopped.';
+  let original: SetPilotParams | undefined;
   let frames = 0;
   let sends = 0;
   let errors = 0;
@@ -46,11 +51,13 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
   try {
     socket = await openSocket();
     if (!stopping) {
-      const light = new class extends WizLight {
+      light = new class extends WizLight {
         override async getPilot() {
           const state = await super.getPilot();
-          if (stopping) throw new CaptureStopped();
-          snapshot(state);
+          if (session?.state === 'starting') {
+            if (stopping) throw new CaptureStopped();
+            original = snapshot(state);
+          }
           return state;
         }
       }(host, socket);
@@ -60,7 +67,10 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
         },
         onFrame: reportFrame,
         onError(error) { if (!(error instanceof CaptureStopped)) errors++; },
-        onRestoreUnavailable(_host, error) { throw error; },
+        onRestoreUnavailable(_host, error) {
+          if (stopping) throw new CaptureStopped();
+          throw new Error(`Could not save the original bulb state. ${String(error)}`);
+        },
       });
       await session.start();
       await stop;
@@ -72,13 +82,13 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
   } finally {
     try {
       if (session?.state === 'running') {
-        const result = await session.stop();
-        detail = result.restored.includes(host)
-          ? 'Screen sync stopped. Sent the original bulb state.'
-          : 'Screen sync stopped. Could not restore the bulb.';
+        await session.stop();
+        if (!light || !original) throw new Error('The original bulb state was unavailable.');
+        await verifyBulbRestore(light, original);
+        detail += ' Original bulb state restored and verified.';
       }
     } catch (error) {
-      detail = `Screen sync stopped. Could not restore the bulb. ${String(error)}`;
+      detail += ` ${error instanceof Error ? error.message : String(error)}`;
     }
     try {
       await socket?.close();

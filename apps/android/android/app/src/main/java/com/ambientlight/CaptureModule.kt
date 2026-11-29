@@ -89,7 +89,7 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
     @ReactMethod fun waitForStop(runId: Int, promise: Promise) {
         UiThreadUtil.runOnUiThread {
             val service = CaptureService.instance?.takeIf { it.runId == runId }
-            if (service == null) promise.resolve(null) else service.waitForStop(promise)
+            if (service == null) promise.resolve("Screen sync stopped.") else service.waitForStop(promise)
         }
     }
 

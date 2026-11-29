@@ -1,8 +1,10 @@
 package com.ambientlight
 
 import android.app.*
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Point
@@ -53,10 +55,17 @@ class CaptureService : Service() {
     private var taskStarted = false
     private var finishing = false
     private var stopWaiter: Promise? = null
+    private var stopDetail = "Screen sync stopped."
+    private var watchingScreen = false
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) requestStop("Screen turned off.")
+        }
+    }
     private var syncDetail = ""
     private val firstFrameTimeout = Runnable { fail("Timed out waiting for a screen frame.") }
     private val callback = object : MediaProjection.Callback() {
-        override fun onStop() { requestStop() }
+        override fun onStop() { requestStop("Screen sharing ended.") }
         override fun onCapturedContentResize(width: Int, height: Int) {
             if (phase != "stopping") resize(width, height)
         }
@@ -89,8 +98,15 @@ class CaptureService : Service() {
                 .setContentTitle("I'm bien light").setContentText(text).setContentIntent(controls)
                 .setOngoing(true).addAction(android.R.drawable.ic_media_pause, "Stop", stop).build())
 
+            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, filter, Context.RECEIVER_NOT_EXPORTED)
+            else registerReceiver(screenOff, filter)
+            watchingScreen = true
+
             if (stopOnLaunch) {
                 requestStop()
+            } else if (!getSystemService(PowerManager::class.java).isInteractive) {
+                requestStop("Screen turned off.")
             } else {
                 val grant = requireNotNull(intent.getParcelableExtra<Intent>("grant"))
                 val screen = requireNotNull(getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, grant))
@@ -123,7 +139,7 @@ class CaptureService : Service() {
         if (expectedRunId == runId && phase != "stopping") frame else null
 
     internal fun waitForStop(promise: Promise) {
-        if (phase == "stopping") promise.resolve(null)
+        if (phase == "stopping") promise.resolve(stopDetail)
         else if (stopWaiter == null) stopWaiter = promise
         else promise.reject("BUSY", "A screen sync task is already registered.")
     }
@@ -133,13 +149,14 @@ class CaptureService : Service() {
         syncDetail = detail
     }
 
-    internal fun requestStop() {
+    internal fun requestStop(detail: String = if (host == null) "Screen capture stopped." else "Screen sync stopped.") {
         if (phase == "stopping") return
+        stopDetail = detail
         phase = "stopping"
         handler.removeCallbacks(firstFrameTimeout)
-        stopWaiter?.resolve(null)
+        stopWaiter?.resolve(stopDetail)
         stopWaiter = null
-        if (!taskStarted) finish("Screen capture stopped.")
+        if (!taskStarted) finish(stopDetail)
     }
 
     internal fun finish(detail: String) {
@@ -164,8 +181,7 @@ class CaptureService : Service() {
 
     private fun fail(message: String) {
         if (taskStarted) {
-            syncDetail = "Capture failed. $message"
-            requestStop()
+            requestStop("Capture failed. $message")
         } else {
             finish("Capture failed. $message")
         }
@@ -225,7 +241,8 @@ class CaptureService : Service() {
     override fun onDestroy() {
         phase = "stopping"
         handler.removeCallbacks(firstFrameTimeout)
-        stopWaiter?.resolve(null)
+        if (watchingScreen) unregisterReceiver(screenOff)
+        stopWaiter?.resolve(stopDetail)
         stopWaiter = null
         display?.release()
         reader?.setOnImageAvailableListener(null, null)

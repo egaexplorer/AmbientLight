@@ -414,3 +414,5 @@ next to `WizLight`, so `SyncEngine` and `calibrate` don't change.
 - Bonus: the same sink also drives WLED strips.
 
 Android milestone 4 passed on the emulator. The bundled APK held 10 FPS while another app was in the foreground, tracked through rotation, and restored the real bulb on Stop. [Measurements](ANDROID_TEST_PLAN.md)
+
+Android milestone 5 passed on the emulator. The app verifies restoration by readback, stops when the screen turns off, and reports when it cannot verify restoration. Milestone 6 is the phone controls redesign. [Lifecycle results](ANDROID_TEST_PLAN.md)

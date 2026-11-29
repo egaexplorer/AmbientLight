@@ -12,7 +12,7 @@ export const capture: {
   stop(): void;
   status(): Promise<CaptureStatus>;
   latestFrame(runId: number): Promise<{width: number; height: number; rgba: string} | null>;
-  waitForStop(runId: number): Promise<void>;
+  waitForStop(runId: number): Promise<string>;
   updateSync(runId: number, phase: 'running', detail: string): void;
   finishSync(runId: number, detail: string): Promise<void>;
 } = NativeModules.ScreenCapture;

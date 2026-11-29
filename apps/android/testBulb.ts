@@ -14,6 +14,17 @@ export function snapshot(state: PilotState) {
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
+export async function verifyBulbRestore(light: WizLight, original: SetPilotParams): Promise<void> {
+  await wait(350);
+  try {
+    const restored = snapshot(await light.getPilot());
+    if (JSON.stringify(restored) === JSON.stringify(original)) return;
+  } catch {
+    // A timeout or invalid reply also leaves restoration unverified.
+  }
+  throw Error('Could not verify the original bulb state. Check the bulb in the WiZ app.');
+}
+
 export function validateBulbIp(ip: string): string {
   const parts = ip.split('.');
   if (parts.length !== 4 || parts.some(p => !/^(0|[1-9]\d{0,2})$/.test(p) || Number(p) > 255)
@@ -47,13 +58,7 @@ export async function testBulb(ip: string, report: (text: string) => void) {
       } catch {
         // A lost acknowledgement can still mean the bulb applied the command.
       }
-      await wait(350);
-      try {
-        const restored = snapshot(await light.getPilot());
-        if (JSON.stringify(restored) !== JSON.stringify(original)) throw Error();
-      } catch {
-        throw Error('Restore could not be verified. Check the bulb in the WiZ app.');
-      }
+      await verifyBulbRestore(light, original);
     }
     report('Test passed. Original state restored and verified.');
   } finally {

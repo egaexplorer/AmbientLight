@@ -109,3 +109,19 @@ Tested the bundled release APK 1.4 (code 5) on `emulator-5554` (Android 17/API 3
 The [APK used for this emulator run](../apps/android/android/app/build/milestone-4/app-tested-1.4.apk) has SHA-256 `E65C529F0D5B88E953776AD80F9558EB0A9FA6F4AAF8AAD9FDD885F437642FF2`. Local evidence is under `apps/android/android/app/build/milestone-4`, including the pre/post raw state, portrait and landscape readbacks, and foreground service samples.
 
 The merge review covered the shutdown error paths with simulated restore, socket-close and bind failures. The tested emulator APK above preserves the earlier hardware result. The current release build includes the review fixes.
+
+## Stop and recovery result · November 29, 2026
+
+Tested bundled APK 1.5 (code 6) from `codex/android-stop-recovery`, based on `13a79b0`, in the existing `E:\Project\AmbientLight` checkout. The emulator was `emulator-5554`, Android 17/API 37, with Metro disconnected. Desktop sync was idle. Before each real-bulb run, an independent Windows `getPilot` read the ESP25_SHRGB_01 at `192.168.31.23` (firmware 1.38.0) as on, scene 0, 5000 K and 30% dimming.
+
+| Case | Observed result |
+| --- | --- |
+| Repeated Start and Stop | Two successive runs each had one service. The app confirmed restoration and independent readback matched the baseline after each Stop. |
+| Stop during startup | A delayed loopback fixture held the startup reply for 900 ms. The service was in `starting` while reading the bulb. Stop returned the app to idle. The fixture recorded two `getPilot` packets and zero `setPilot` packets. |
+| Notification Stop | The ongoing notification stopped the service and readback matched the baseline. |
+| Android sharing indicator | Revoking screen sharing stopped the service. The controls reported that screen sharing ended and restoration was verified. Independent readback matched. |
+| Screen-off | The initial build kept running when the emulator screen turned off. An explicit screen-off handler fixed it. The rebuilt service exited while the screen was off. The controls reported the stop reason after wake, and readback matched. |
+| Network loss during Stop | Wi-Fi and cellular data were disabled on the emulator. The service exited and the controls reported that restoration could not be verified. The bulb still reported red at 100%. After reconnecting, the Windows probe restored and verified the baseline. |
+| Force-stop | Android killed the service while the bulb was blue at 100%. Relaunch showed an idle app, and the next Start requested new consent. The Windows probe restored and verified the baseline. |
+
+Windows `npm.cmd run check` passed all 270 tests. Android type-check, Gradle `:app:testDebugUnitTest` and `:app:assembleRelease`, and simulated startup cancellation and network loss checks passed. The [1.5 APK](../apps/android/android/app/build/outputs/apk/release/app-release.apk) SHA-256 is `4DCF2F98D9BEFA954787E92828C5E2988D5835D2D78E03FCC662DF60F4D18F0D`. Case logs and raw readbacks are under `apps/android/android/app/build/milestone-5`. The POCO F5 remains reserved for final acceptance.

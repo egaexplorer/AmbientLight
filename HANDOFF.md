@@ -170,7 +170,7 @@ Bardi/Tuya bulbs stay a docs-only backlog item until the WiZ work is done.
 
 ## Android handoff · November 29, 2026
 
-Resume in `E:\Project\AmbientLight-android-bootstrap` on `codex/android-bootstrap`. The Android changes are local and uncommitted. Open this existing worktree to continue. The separate main checkout has its own architecture edit.
+Resume in `E:\Project\AmbientLight` on `codex/android-stop-recovery`. Android milestones through 4 are on `main`. Milestone 5 was developed and tested in this checkout.
 
 | Milestone | Verified result |
 | --- | --- |
@@ -178,6 +178,7 @@ Resume in `E:\Project\AmbientLight-android-bootstrap` on `codex/android-bootstra
 | 2. WiZ networking | The user saw the real bulb at 192.168.18.253 change color and the emulator app confirmed restoration by readback. Discovery found the same bulb when launched with the host Wi-Fi subnet broadcast 192.168.18.255. See the [launch command](apps/android/README.md#automatic-discovery). |
 | 3. Cross-app capture | Version 1.3 (code 4) captured exact red, green and blue center pixels from a separate app on the API 37 emulator in portrait and landscape. Consent cancellation, system revocation and notification Stop were checked. Android type-check, frame-packing JVM test, release assembly and 270 Windows tests passed. |
 | 4. Live sync | Version 1.4 (code 5), bundled JS with Metro disconnected. The API 37 emulator held 10.00 FPS while a separate app cycled colors for 307.324 seconds. The bulb matched 97/97 portrait and 11/11 landscape readbacks. The largest frame gap during tracking was 163 ms with zero stream errors. Capture resized from 96 × 213 to 96 × 43, the reopened controls showed the same session, and Stop restored the bulb by readback. The user reported that live sync looked good. |
+| 5. Stop and recovery | Version 1.5 (code 6) passed repeated Start/Stop, startup cancellation, notification Stop, projection revocation, screen-off, network loss and force-stop on the API 37 emulator. Ordinary stops restored the real bulb by readback. The Windows probe recovered the baseline after network loss and force-stop. |
 
 The current standalone [APK](apps/android/android/app/build/outputs/apk/release/app-release.apk) is a local build artifact. Windows checks passed all 270 tests. Android type-check, the frame-packing JVM test and release assembly passed. The full measurements and APK hash are in the [Android test plan](docs/ANDROID_TEST_PLAN.md).
 
@@ -185,12 +186,11 @@ Desktop and CLI sync were idle. WiZ discovery and the desktop configuration both
 
 ### Remaining Android work
 
-1. **Milestone 5.** Exercise the shared Stop path on the emulator with the real bulb. Cover repeated Start/Stop, Stop during startup, notification Stop, projection revocation, screen lock, Wi-Fi loss and force-stop. Record bulb readback and relaunch behavior for each case.
-2. **Milestone 6.** Finish Home and Choose bulb, add live brightness and response-speed controls, save the selected bulb and tuning, and check accessibility and error states. [Phone UI design](docs/ANDROID_UI_UX.md)
-3. **Milestone 7.** Build the internally signed APK and run POCO F5 clean-install and same-signer upgrade acceptance. Include the remaining milestone 2 handset discovery and applicable LAN permission checks, plus the longer handset latency and thermal runs. [Android test plan](docs/ANDROID_TEST_PLAN.md)
+1. **Milestone 6.** Redesign Home and Choose bulb, add live brightness and response-speed controls, save the selected bulb and tuning, and check accessibility and error states. [Phone UI design](docs/ANDROID_UI_UX.md)
+2. **Milestone 7.** Build the internally signed APK and run POCO F5 clean-install and same-signer upgrade acceptance. Include the remaining milestone 2 handset discovery and applicable LAN permission checks, plus the longer handset latency and thermal runs. [Android test plan](docs/ANDROID_TEST_PLAN.md)
 
 Use the emulator and real bulb for routine work. Reserve the POCO F5 for handset-specific questions and final acceptance.
 
 **Resume prompt**
 
-> Continue Android milestone 5 in E:\Project\AmbientLight-android-bootstrap on codex/android-bootstrap. Preserve the uncommitted work. Read the Android handoff, development plan and test plan. Verify stop during startup, notification Stop, projection revocation, lock, Wi-Fi loss and force-stop as separate cases. Check desktop sync is idle and record the current bulb baseline before each test. Use the emulator and real bulb first. Record readbacks, rerun the Windows and Android checks, and update the handoff.
+> Continue Android milestone 6 in E:\Project\AmbientLight. Preserve existing edits and read the Android handoff, development plan, test plan and UI design. Revise the visual design and build the Home and Choose bulb flow with live tuning and saved settings. Use the emulator for routine checks and keep the POCO F5 for handset-specific issues and final acceptance.
