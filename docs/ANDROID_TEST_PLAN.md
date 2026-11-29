@@ -1,6 +1,10 @@
 # Android phone test plan
 
-Use this runbook alongside the [seven development milestones](ANDROID_DEVELOPMENT_PLAN.md). All Android acceptance checks are pending. The Windows baseline passed 253 tests on November 28, 2026. Record each Android result with the Git revision, date, phone model, OS/API, target SDK, bulb model/firmware, build variant, expected result, observed result and evidence location.
+Use this runbook alongside the [seven development milestones](ANDROID_DEVELOPMENT_PLAN.md). The emulator build check passed. On November 29 the user installed the standalone APK on a physical phone and confirmed the red swatch matched the emulator. The handset was a POCO F5 running Android 15 (API 35). Direct-IP bulb control passed from the emulator. The Windows baseline passed 253 tests on November 28, 2026. Record each Android result with the Git revision, date, phone model, OS/API, target SDK, bulb model/firmware, build variant, expected result, observed result and evidence location.
+
+## Emulator smoke result · November 29, 2026
+
+Local branch `codex/android-bootstrap`, based on `32d7582` with the workspace changes. A clean npm install, Android type check, debug assembly and Windows suite (270 tests) passed. Installed `com.ambientlight` on the Android Studio x86_64 emulator (Android 17, API 37, app target 36) and launched with Metro. The Android layout reported the expected **RGB (255, 0, 0)**, and the screenshot showed the red swatch. Local evidence lives in `apps/android/android/app/build/android-smoke.png`. Debug APK SHA-256: `C21DB95B976DAA897FC33E00016D1847B8E1DAD9186A1262FC3C82ACB35C51BB`.
 
 ## Windows setup and build
 
@@ -24,7 +28,7 @@ adb -s $serial shell getprop ro.product.model
 adb -s $serial shell getprop ro.build.version.sdk
 ```
 
-**After milestone 1**, from the same project root, build and install the debug APK. For the first debug launch, start the template's Metro server from the Android workspace in a separate terminal and use `adb -s $serial reverse tcp:8081 tcp:8081`. Confirm a solid red test frame gives the expected core result. Repeat the offline tests with bundled JS.
+With the Android workspace installed, from the same project root, build and install the debug APK. For the first debug launch, start the template's Metro server from the Android workspace in a separate terminal and use `adb -s $serial reverse tcp:8081 tcp:8081`. Confirm a solid red test frame gives the expected core result. Repeat the offline tests with bundled JS.
 
 ```powershell
 npm.cmd run build -w @ambientlight/core
@@ -38,7 +42,7 @@ adb -s $serial install -r apps/android/android/app/build/outputs/apk/debug/app-d
 
 1. **Fake bulb for direct-IP transport.** Save the JavaScript example from the development guide as `$env:TEMP\fake-bulb.mjs`. For a phone, change its bind address from loopback to the PC's Wi-Fi IPv4 address. Run `node "$env:TEMP\fake-bulb.mjs"`, keep both devices on the same private LAN and allow inbound UDP 38899 on that interface. Enter the PC address on the phone. Expect a `getPilot` packet on the PC and a reply on the phone. With a standard Android Studio emulator, keep the example bound to loopback and use the emulator's host alias `10.0.2.2`. End the responder with Ctrl+C before real discovery. [Fake-bulb example](DEVELOPMENT.md#trying-it-without-a-bulb)
 2. **Failures and state verification.** The example returns a fixed pilot state. For adapter tests, use a stateful fake that records `setPilot` and answers the next read from the recorded state. Withhold an initial reply to exercise a missing snapshot. Inject a send error during restore to exercise the rejection path. A lost UDP datagram may still appear as a successful local send, so use independent readback for physical restoration.
-3. **Physical phone and WiZ bulb.** Join the same Wi-Fi subnet and enable WiZ **Allow local communication** and **Allow All Control**. Record the bulb IP. Check that nobody is using desktop sync or testing scenes. Take a baseline reading with `npm.cmd run state -- --bulb $bulbIp` after setting `$bulbIp = Read-Host 'WiZ IPv4 address'`. Compare power, active mode, color channels or temperature, scene and dimming after Stop. Restore the baseline manually if an interrupted run leaves the light changed. [WiZ protocol](WIZ_PROTOCOL.md)
+3. **Real WiZ bulb.** Use the emulator through the PC network for routine tests. Use the physical phone for handset-specific behavior and final acceptance. Join the same Wi-Fi subnet and enable WiZ **Allow local communication** and **Allow All Control**. Record the bulb IP. Check that nobody is using desktop sync or testing scenes. Take a baseline reading with `npm.cmd run state -- --bulb $bulbIp` after setting `$bulbIp = Read-Host 'WiZ IPv4 address'`. Compare power, active mode, color channels or temperature, scene and dimming after Stop. Restore the baseline manually if an interrupted run leaves the light changed. [WiZ protocol](WIZ_PROTOCOL.md)
 
 ## Cases and expected results
 
@@ -48,7 +52,7 @@ adb -s $serial install -r apps/android/android/app/build/outputs/apk/debug/app-d
 | 2. Adapter | Subscribe, send to fake, verify reply address/port, unsubscribe and close. Repeat. Try an unreachable IP and deny LAN access where applicable. | Correct payload and sender, one callback per reply, no callback after close, actionable failure. |
 | 2. Real bulb | Test manual IP first. Send a visible color, restore and read back. Then search with no IP entered. | Separate results for unicast and discovery. Found address matches the real bulb. Active state matches the baseline after restore. |
 | 3. Capture | Feed a padded synthetic RGBA frame into the packing routine. On device, alternate red, green and blue in another app, then rotate. Deny consent on a fresh start. | Packed dimensions and channels match input, including the last pixel of each row. Colors stay correct after resize. Denial leaves the bulb untouched and the service idle. |
-| 4. Background | Start the bundled build, unplug USB, switch to a changing clip for five minutes, rotate and reopen controls. | Bulb follows multiple visible transitions throughout. The UI shows the existing session and Stop works. |
+| 4. Background | Start the bundled build with Metro disconnected. On the emulator, remove the Metro port reverse. Switch to another app with a changing scene for five minutes, rotate and reopen controls. | Bulb follows multiple visible transitions throughout. The UI shows the existing session and Stop works. |
 | 5. Lifecycle | Double-tap Start/Stop, stop during startup, stop from the notification, revoke sharing, lock the phone, disable Wi-Fi during restore and force-stop the app in separate runs. | One engine and notification while active. Normal stops restore. Errors explain unavailable restoration. Relaunch after process death is idle and prompts on the next Start. Record actual bulb state after each interruption. |
 | 6. Tuning | Discover or enter one bulb, start, change brightness cap and smoothing, stop, relaunch. Repeat using accessibility labels. | Both controls affect the running session. The original bulb state returns on Stop. Bulb choice and tuning persist. |
 
@@ -83,3 +87,25 @@ adb -s $serial install $apk
 - [ ] On a clean test phone, verify the intended internal signing certificate, unplug USB and launch from the phone launcher. Complete discovery, tuning, cross-app sync and restore without Metro.
 - [ ] On a phone with the previous internally signed build and saved settings, install the candidate with `adb -s $serial install -r $apk`. Verify settings and repeat the start/stop journey.
 - [ ] Attach APK version/code, SHA-256, certificate fingerprint, build revision, Windows regression result, physical test records and performance measurements to the handoff. Record failed or unavailable checks explicitly before declaring the APK ready.
+On November 29, the bundled release variant installed over the debug APK on emulator-5554. After removing the Metro port forward, a cold launch displayed RGB (255, 0, 0).
+
+On November 29, version 1.1 (code 2) passed direct-IP emulator testing with react-native-udp 4.1.7. The stateful loopback fake at 10.0.2.2:38899 recorded a 3300 K / 61% baseline, 4000 K / 45% test, and 3300 K / 61% restore, each verified by getPilot. A second run with the responder stopped displayed a getPilot timeout. Android type-check and 270 Windows tests passed. The user then entered 192.168.18.253 in the emulator, observed the real bulb change color, and reported that the app passed its restoration readback. The 1.2 entry below covers the broadcast test.
+
+November 29, version 1.2 (code 3): default emulator broadcast returned no bulbs. Supplying the host Wi-Fi broadcast (192.168.18.255) returned 192.168.18.253 without entering a bulb IP. The Kotlin socket enables broadcast before sending; react-native-udp 4.1.7 setBroadcast crashed on this emulator. Direct-IP testing still uses that library. Physical phone broadcast awaits final acceptance.
+
+November 29, version 1.3 (code 4), API 37 emulator. A separate solid-color activity produced exact red (255,0,0), green (0,255,0), and blue (0,0,255) center pixels at 96 × 213 in portrait and 96 × 43 in landscape. Cancelling consent stayed idle. Android system revocation stopped the service and cleared the projection. The ongoing notification offered Stop with notification permission granted. The JVM test covers row padding, noncontiguous pixels, nonzero buffer start and a short final row. Android type-check, JVM test, release assembly and the 270 Windows regression tests passed. Physical phone acceptance is deferred.
+
+## Live sync result · November 29, 2026
+
+Tested the bundled release APK 1.4 (code 5) on `emulator-5554` (Android 17/API 37, `sdk_gphone64_x86_64`, app target 36). The worktree was `codex/android-bootstrap` at `32d7582` with local Android changes. The APK cold-launched with no Metro port reverse or listener.
+
+- Desktop and CLI sync were idle before the run. The prior address `192.168.18.253` timed out. Windows WiZ discovery and the desktop configuration both identified `192.168.31.23` (ESP25_SHRGB_01, firmware 1.38.0). The initial `getPilot` reported power on, scene 0, 5000 K and 30% dimming.
+- A separate full-screen Android app cycled solid red, green and blue every 10 seconds. The independent Windows probe matched the expected bulb color on 97 of 97 readbacks over 307.324 seconds in portrait. It sampled steady parts of each color phase. During the portrait test the engine held 10.00 processed FPS, with a largest gap of 163 ms and zero stream errors.
+- On rotation the same run stayed active and capture resized from 96 × 213 to 96 × 43. In landscape all 11 readings matched over another 33.832 seconds. The same session remained active when the controls reopened. Use `android layout --no-idle` when inspecting the controls during a run because the live counters update continuously.
+- Tapping **Stop sync** ended the service. An independent `getPilot` confirmed power on, scene 0, 5000 K and 30% dimming. The baseline returned through the app’s Stop path.
+- The user reported that live sync looked good to them.
+- Windows `npm.cmd run check` passed all 270 tests. Android `npm.cmd run android:typecheck`, Gradle `:app:testDebugUnitTest` and `:app:assembleRelease` passed. The POCO F5 remains reserved for handset-specific work and final acceptance.
+
+The [APK used for this emulator run](../apps/android/android/app/build/milestone-4/app-tested-1.4.apk) has SHA-256 `E65C529F0D5B88E953776AD80F9558EB0A9FA6F4AAF8AAD9FDD885F437642FF2`. Local evidence is under `apps/android/android/app/build/milestone-4`, including the pre/post raw state, portrait and landscape readbacks, and foreground service samples.
+
+The merge review covered the shutdown error paths with simulated restore, socket-close and bind failures. The tested emulator APK above preserves the earlier hardware result. The current release build includes the review fixes.

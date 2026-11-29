@@ -33,3 +33,6 @@ apps/android/**/.gradle/
 apps/android/**/local.properties
 *.keystore
 !debug.keystore
+
+apps/android/**/.cxx/
+apps/android/**/.kotlin/

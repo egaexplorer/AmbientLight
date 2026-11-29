@@ -1,6 +1,6 @@
 # Android phone tech stack
 
-This is the proposed stack for the first phone APK. The November 28 Windows baseline has Node 24.22.3, npm 11.19.1, Microsoft JDK 17, Android Studio, Android CLI, SDK Platform 35, Build Tools 36.0.0 and Platform Tools 37.0.3. Android template compatibility and handset behavior remain open until the first build and device tests.
+The Android workspace uses Community template 0.88.1, React Native 0.88.1, React 19.3.0, Metro 0.87.3, Gradle 9.4.1, AGP 9.2.1 and Kotlin 2.2.0. Its minimum/target/compile SDKs are 24/36/37. The remaining layers describe the planned phone APK. The November 28 Windows baseline has Node 24.22.3, npm 11.19.1, Microsoft JDK 17, Android Studio, Android CLI, SDK Platform 35, Build Tools 36.0.0 and Platform Tools 37.0.3. The template builds on Windows with the shared C++ runtime explicitly linked in CMake. The first link without it failed on unresolved C++ runtime symbols. Handset behavior is pending.
 
 | Layer | Choice | Why it fits and how to verify it |
 | --- | --- | --- |

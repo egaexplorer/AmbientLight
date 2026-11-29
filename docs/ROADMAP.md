@@ -163,12 +163,14 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
 
 The phone APK runs in parallel with the desktop MVP. Follow the [Android development plan](ANDROID_DEVELOPMENT_PLAN.md) and [Android test plan](ANDROID_TEST_PLAN.md). The first release covers one WiZ bulb and basic tuning. Android TV follows phone acceptance.
 
-- [ ] React Native app reusing `@ambientlight/core` and shared UI
+- [x] Android workspace and smoke screen using the public `@ambientlight/core` package
+- [x] Verify the smoke screen on a physical phone
 - [ ] UDP through `react-native-udp` (implements the core's `UdpSocket`)
-- [ ] Kotlin native module: `MediaProjection` in a foreground service, downscaled RGB streamed to TypeScript.
+- [x] Kotlin native module: `MediaProjection` in a foreground service, with downscaled packed RGBA for TypeScript.
       Render the `VirtualDisplay` ~96 px wide so the GPU downscales, use `ImageReader` with 2 images and
       `acquireLatestImage()`, respect `rowStride`, register the projection callback before
       `createVirtualDisplay` (Android 14+), and resize on rotation (namanb-lab, hyperion-android-reborn)
+- [x] Background 10 FPS WiZ sync in the bundled APK, verified on the emulator with a real bulb
 - [ ] Android TV support (see namanb-lab/wiz-sync); check which apps can be captured
 
 **Electron, from the reference study**
@@ -410,3 +412,5 @@ next to `WizLight`, so `SyncEngine` and `calibrate` don't change.
 - [ ] Restore on exit: the light keeps the last DDP color, so restore it with OpenBeken's Tasmota-style HTTP
       commands (`/cm?cmnd=...`).
 - Bonus: the same sink also drives WLED strips.
+
+Android milestone 4 passed on the emulator. The bundled APK held 10 FPS while another app was in the foreground, tracked through rotation, and restored the real bulb on Stop. [Measurements](ANDROID_TEST_PLAN.md)

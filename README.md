@@ -1,6 +1,6 @@
 # I'm bien light: WiZ Screen Sync
 
-Turn a Philips WiZ smart bulb into an ambient backlight for your PC (and later Android) screen.
+Turn a Philips WiZ smart bulb into an ambient backlight for your Windows PC or Android screen.
 I'm bien light captures the screen, works out its average color, and sends it straight to the bulb
 over your local network (UDP port 38899). Screen sync doesn't need a cloud service or extra hardware.
 With a title, [film looks](#film-looks) give the light the mood of the film's genre (one internet lookup at the start),
@@ -16,7 +16,7 @@ Capture screen  ->  Downscale + average color  ->  Calibrate + smooth  ->  UDP s
 
 **Status:** Phases 1–2 work end to end in the PC command-line app (capture, average, calibrate,
 smooth, throttle, send, restore on exit). Phase 3 (calibrating on real hardware) is in progress. Phase 4 includes
-the desktop MVP and a parallel [Android phone development plan](docs/ANDROID_DEVELOPMENT_PLAN.md). The [desktop app](#desktop-app-windows)'s demo flow is built and
+the desktop MVP and an [Android debug app](apps/android/README.md) with a parallel [Android phone development plan](docs/ANDROID_DEVELOPMENT_PLAN.md). The [desktop app](#desktop-app-windows)'s demo flow is built and
 works with a real bulb (20 FPS, the same colors as the CLI, restore on stop and on quit). Film looks are built and tested on live APIs, real film frames and a fake bulb, not yet judged on a real bulb.
 Game looks reuse the film looks' colors; their lookup is tested on live Wikipedia, and the fast speed felt right on a real bulb.
 AI tuning of a look is built and tested with fakes and live summaries, not yet with a real AI answer.
@@ -32,13 +32,13 @@ packages/node     Node.js adapters shared by the CLI and the desktop app: GDI ca
                   config files, film title lookup.
 apps/pc-cli       Node.js CLI (screenshot-desktop + sharp as a capture fallback).
 apps/desktop      Phase 4: Electron app for Windows (demo flow built; screens in docs/UI_DESIGN.md)
-apps/android      Phase 4: React Native + Kotlin MediaProjection (planned)
+apps/android      React Native test app with shared-core WiZ sync
 docs/             Architecture, WiZ protocol notes, roadmap, development guide, UI design
 ```
 
 ## Requirements
 
-- **Windows 10/11.** I'm bien light targets Windows PCs and, later, Android; macOS, Linux and iOS aren't supported
+- **Windows 10/11.** I'm bien light targets Windows PCs and Android; macOS, Linux and iOS aren't supported
   (the CLI's `"capture": "screenshot-desktop"` fallback may run there, but that isn't tested or maintained).
   The first `once`/`sync` builds a small capture helper with the C# compiler that ships with Windows
   (.NET Framework 4); later runs reuse it.
@@ -402,3 +402,9 @@ settings keep working.
 ## License
 
 No license has been granted. All rights reserved. The code is public for reference.
+
+The Android [standalone test APK](apps/android/README.md) can read, briefly change, and restore one WiZ bulb by IP. Direct-IP control was verified from the emulator with a real bulb.
+
+Android can also discover WiZ bulbs over Wi-Fi. See the [Android runbook](apps/android/README.md#automatic-discovery) for the emulator launch command.
+
+The Android 1.4 test APK syncs one WiZ bulb at 10 FPS while another app is in the foreground. Stop sends the state saved before sync. See the [Android runbook](apps/android/README.md#live-sync).

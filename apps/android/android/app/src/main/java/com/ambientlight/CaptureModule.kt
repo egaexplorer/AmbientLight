@@ -1,0 +1,113 @@
+package com.ambientlight
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.util.Base64
+import com.facebook.react.bridge.*
+
+class CaptureModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
+    private data class Start(val host: String?, val promise: Promise)
+    private var pending: Start? = null
+    private val listener = object : BaseActivityEventListener() {
+        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+            if (requestCode != 7124) return
+            val request = pending ?: return
+            pending = null
+            if (resultCode != Activity.RESULT_OK || data == null) {
+                request.promise.resolve("Screen sharing cancelled.")
+                return
+            }
+            try {
+                val command = Intent(context, CaptureService::class.java).putExtra("grant", data)
+                    .putExtra("host", request.host)
+                CaptureService.launching = true
+                if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(command) else context.startService(command)
+                request.promise.resolve(null)
+            } catch (e: Exception) {
+                CaptureService.launching = false
+                request.promise.reject("START", e)
+            }
+        }
+    }
+
+    init { context.addActivityEventListener(listener) }
+    override fun getName() = "ScreenCapture"
+
+    @ReactMethod fun start(host: String?, promise: Promise) {
+        UiThreadUtil.runOnUiThread {
+            val activity = context.currentActivity
+            if (activity == null || pending != null || CaptureService.launching || CaptureService.instance != null) {
+                promise.reject("BUSY", "Open the app to start a new capture.")
+                return@runOnUiThread
+            }
+            pending = Start(host, promise)
+            try {
+                val manager = activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                activity.startActivityForResult(manager.createScreenCaptureIntent(), 7124)
+            } catch (e: Exception) {
+                pending = null
+                promise.reject("CONSENT", e)
+            }
+        }
+    }
+
+    @ReactMethod fun stop() {
+        UiThreadUtil.runOnUiThread {
+            pending?.promise?.resolve("Screen sharing cancelled.")
+            pending = null
+            if (CaptureService.launching) CaptureService.stopOnLaunch = true
+            CaptureService.instance?.requestStop()
+        }
+    }
+
+    @ReactMethod fun status(promise: Promise) {
+        UiThreadUtil.runOnUiThread {
+            val service = CaptureService.instance
+            promise.resolve(Arguments.createMap().apply {
+                putString("phase", service?.phase ?: if (CaptureService.launching) "starting" else "idle")
+                putString("detail", service?.detail() ?: if (CaptureService.launching) "Starting screen capture…" else CaptureService.lastDetail)
+                putString("host", service?.host)
+                putInt("runId", service?.runId ?: 0)
+            })
+        }
+    }
+
+    @ReactMethod fun latestFrame(runId: Int, promise: Promise) {
+        val frame = CaptureService.instance?.latest(runId)
+        promise.resolve(frame?.let {
+            Arguments.createMap().apply {
+                putInt("width", it.width)
+                putInt("height", it.height)
+                putString("rgba", Base64.encodeToString(it.pixels, Base64.NO_WRAP))
+            }
+        })
+    }
+
+    @ReactMethod fun waitForStop(runId: Int, promise: Promise) {
+        UiThreadUtil.runOnUiThread {
+            val service = CaptureService.instance?.takeIf { it.runId == runId }
+            if (service == null) promise.resolve(null) else service.waitForStop(promise)
+        }
+    }
+
+    @ReactMethod fun updateSync(runId: Int, phase: String, detail: String) {
+        UiThreadUtil.runOnUiThread {
+            CaptureService.instance?.takeIf { it.runId == runId }?.updateSync(phase, detail)
+        }
+    }
+
+    @ReactMethod fun finishSync(runId: Int, detail: String, promise: Promise) {
+        UiThreadUtil.runOnUiThread {
+            CaptureService.instance?.takeIf { it.runId == runId }?.finish(detail)
+            promise.resolve(null)
+        }
+    }
+
+    override fun invalidate() {
+        context.removeActivityEventListener(listener)
+        super.invalidate()
+    }
+}

@@ -8,7 +8,8 @@
     "packages/core",
     "packages/node",
     "apps/pc-cli",
-    "apps/desktop"
+    "apps/desktop",
+    "apps/android"
   ],
   "engines": {
     "node": ">=22.12"
@@ -30,7 +31,10 @@
     "color": "npm run dev -w @ambientlight/pc-cli -- color",
     "once": "npm run dev -w @ambientlight/pc-cli -- once",
     "sync": "npm run dev -w @ambientlight/pc-cli -- sync",
-    "rain": "npm run dev -w @ambientlight/pc-cli -- rain"
+    "rain": "npm run dev -w @ambientlight/pc-cli -- rain",
+    "android:metro": "npm run build -w @ambientlight/core && npm run start -w @ambientlight/android",
+    "android:build": "npm run build -w @ambientlight/core && npm run build -w @ambientlight/android",
+    "android:typecheck": "npm run build -w @ambientlight/core && npm run typecheck -w @ambientlight/android"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
