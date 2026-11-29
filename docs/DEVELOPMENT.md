@@ -45,9 +45,12 @@ npm run build -w @ambientlight/desktop # bundles main, preload and renderer into
 npm run typecheck -w @ambientlight/desktop
 ```
 
-- **Electron's binary** (~100 MB) isn't always fetched by `npm install`: with npm 12 on the user's PC it wasn't.
-  Electron 45 then downloads it on the first start, or run `node node_modules/electron/install.js` beforehand.
-  npm 12 also blocks esbuild's `postinstall` (`npm install-scripts ls`); the build works without it.
+- **Electron's runtime** (~100 MB) is installed separately. From the repo root, run `npx install-electron --no`
+  after `npm install`. Electron 45 downloads the runtime on demand through its own CLI. Electron Vite 6 reads
+  `node_modules/electron/path.txt` directly and reports `Electron uninstall` if the file is missing or empty.
+  On Windows, if `node_modules/electron/dist/electron.exe` is already present and its file version and `dist/version`
+  match the installed `electron/package.json` version, restore the missing `path.txt` with
+  `node -e "require('node:fs').writeFileSync('node_modules/electron/path.txt', 'electron.exe')"`.
 - Two tsconfigs: `tsconfig.node.json` (main, preload, shared, tests) and `tsconfig.web.json` (renderer: DOM, JSX).
   The root `tsconfig.tests.json` leaves `apps/desktop` out; the root `typecheck` and `build` scripts run the
   desktop's own.
@@ -55,10 +58,11 @@ npm run typecheck -w @ambientlight/desktop
 - **UI work without Windows or a bulb:** the renderer uses `src/renderer/src/mock-api.ts` when `window.ambient` is
   missing. Build, then serve `apps/desktop/out/renderer` with any static server (e.g. `python -m http.server`) and
   open it in a browser.
-- **The real app on Linux** (an agent's container): `node node_modules/electron/install.js` fetches Electron if
-  `ELECTRON_SKIP_BINARY_DOWNLOAD` skipped it, and Playwright's `_electron.launch` with `--no-sandbox` under
+- **The real app on Linux** (an agent's container): `npx install-electron --no` fetches Electron, and
+  Playwright's `_electron.launch` with `--no-sandbox` under
   `xvfb-run` drives it. Screen capture needs Windows, so such a run can check everything but the GDI capture.
-- CI sets `ELECTRON_SKIP_BINARY_DOWNLOAD=1`: tests and the build don't start Electron.
+- CI's tests and build don't start Electron or need the runtime. Electron 45 no longer uses
+  `ELECTRON_SKIP_BINARY_DOWNLOAD`.
 - Use the fake bulb below with `AMBIENTLIGHT_CONFIG` pointing at a scratch config whose `bulbs` is `["127.0.0.1"]`.
 
 ### Measuring the desktop app on the real bulb

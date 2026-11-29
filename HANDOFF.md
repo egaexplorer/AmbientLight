@@ -77,7 +77,8 @@ npm run check-bulb                   # must end with "Ready"
   controls"). Otherwise the bulb rejects colors and `check-bulb` reports `needs-signing`.
 - Windows asks whether Node.js and Electron may use the network; allow on Private networks. On the old PC it worked
   either way.
-- `npm run desktop`: npm 12 may not fetch Electron's binary; the first start downloads it (~100 MB).
+- Before `npm run desktop`, run `npx install-electron --no` to install Electron's runtime (~100 MB).
+  If Electron Vite reports `Electron uninstall`, see [desktop setup and recovery](docs/DEVELOPMENT.md#the-desktop-app).
 - The first search after the bulb powers on can miss it while it joins Wi-Fi. Search again.
 - **If the light looks dim in the new room**, raise `calibration.colorBaseBrightness` from 10 to 30 or 50. That was
   the user's own plan for when the bulb or the PC moves farther away.

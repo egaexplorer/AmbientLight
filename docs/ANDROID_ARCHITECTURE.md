@@ -4,24 +4,47 @@ The Android prototype captures its own display and controls one WiZ bulb over th
 
 ## Runtime ownership
 
+React Native owns the phone controls and coordinates the sync session while another app is on screen. Kotlin connects that session to Android's screen-sharing APIs and keeps capture alive in a foreground service. The shared TypeScript core runs inside React Native on the phone and turns captured pixels into the same WiZ commands used on Windows.
+
 ```mermaid
 flowchart TD
-    UI[Phone controls] -->|commands| Owner[Session coordinator in RN task]
+    subgraph RN["React Native app · TypeScript"]
+        UI[Phone controls]
+        Owner[Background session coordinator]
+        Capture[ScreenCapturer adapter]
+        Socket[UdpSocket adapter]
+    end
+    subgraph Native["Android app · Kotlin"]
+        Activity[Activity and consent bridge]
+        Service[Foreground capture service]
+        Reader[Virtual display and image reader]
+    end
+    subgraph Core["Shared TypeScript core · reused on Windows"]
+        Session[SyncSession] --> Engine[SyncEngine]
+        Engine -->|calibrated color| Wiz[WizLight]
+    end
+    subgraph System["Android OS"]
+        Consent[System screen-sharing dialog]
+    end
+    UI -->|start, tune or stop| Owner
     Owner -->|state and occasional preview| UI
-    OS[Android projection consent] --> Service[Kotlin foreground service]
-    Service -->|latest packed frame| Capture[ScreenCapturer adapter]
-    Owner --> Session[Core SyncSession]
-    Session --> Engine[Core SyncEngine]
-    Engine -->|capture| Capture
-    Engine -->|calibrated color| Wiz[Core WizLight]
-    Wiz --> Socket[Android UdpSocket adapter]
+    Owner -->|request capture| Activity
+    Activity -->|launch| Consent
+    Consent -->|user decision| Activity
+    Activity -->|start after approval| Service
+    Service -->|owns| Reader
+    Reader -->|latest packed frame| Capture
+    Capture -->|pixels on request| Engine
+    Owner -->|start, update or stop| Session
+    Wiz -->|send and receive| Socket
     Socket <-->|UDP 38899| Bulb[WiZ bulb]
     Service -->|notification Stop or projection revoked| Owner
 ```
 
 | Owner | Responsibility and lifetime |
 | --- | --- |
-| Activity and React Native controls | Launch the system consent dialog from a user gesture. Observe the running session on mount or resume. Closing the controls detaches the observer. |
+| React Native controls | Send user actions to the coordinator and observe its current state on mount or resume. Leaving the controls detaches the observer while capture continues. |
+| Kotlin activity and consent bridge | Launch Android's consent dialog after the user taps Start. Pass an approved grant to the service or report cancellation to the coordinator. |
 | Kotlin foreground service | Own the foreground notification, projection, virtual display, reader and latest packed frame. Deliver stop and capture-size events even when the activity is absent. |
 | Service-backed Headless JS task | Keep one coordinator alive through activity recreation. Own the capturer adapter, UDP socket, selected light and one core session. The UI reads the current run ID, selected bulb, phase and diagnostics from the service when it reopens. |
 | Shared TypeScript core | Own WiZ encoding, discovery, state snapshots, color analysis, smoothing, white routing, calibration, send suppression and restore attempts. Keep platform dependencies in the app. [Session](../packages/core/src/sync/session.ts) · [Engine](../packages/core/src/sync/engine.ts) |

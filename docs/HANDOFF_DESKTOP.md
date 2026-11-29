@@ -33,7 +33,8 @@ everything a new session needs to continue. All of it is also committed in the r
 ```powershell
 cd C:\AI_Sandbox\Project\AmbientLight
 git checkout main
-npm install          # with npm 12 this didn't fetch Electron's binary; the first start does (~100 MB)
+npm install
+npx install-electron --no # install the Electron runtime (~100 MB)
 npm run check        # build + typecheck + tests (253 on 2026-11-25), must be green
 npm run desktop      # the app; first start copies ambientlight.config.json from the repo root
 ```
@@ -112,7 +113,7 @@ Bulbs, Tuning, Setup wizard, Diagnostics, About and the tray menu. The wireframe
 - `productName: "I'm bien light"` in `apps/desktop/package.json` names the window, the installer and the `.exe`.
   Electron would also name the `%APPDATA%` folder after it, so `main/index.ts` pins `userData` to
   `%APPDATA%\AmbientLight` (the name before 2026-11-25) and existing settings carry over.
-- CI sets `ELECTRON_SKIP_BINARY_DOWNLOAD=1`.
+- CI builds and tests without starting Electron. Electron 45 no longer uses `ELECTRON_SKIP_BINARY_DOWNLOAD`.
 - Only one copy of the app runs (single-instance lock on the `userData` folder), so a dev build can't be tried while
   the user's app is open. Ask before closing it.
 - `CLAUDE.md` rule: update the docs in the same change as the code, each fact in the doc that owns it.

@@ -104,8 +104,11 @@ look (by title or by picking one), start, watch the live colors, stop.
 
 ```powershell
 npm install
-npm run desktop    # the first start downloads Electron (~100 MB) if npm install didn't
+npx install-electron --no    # one-time Electron runtime download (~100 MB)
+npm run desktop
 ```
+
+If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/DEVELOPMENT.md#the-desktop-app).
 
 - **Find bulbs** searches the network like `npm run discover`; **Blink** flashes a bulb twice and puts it back. You can
   also add a bulb by IP.
