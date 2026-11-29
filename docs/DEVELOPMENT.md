@@ -22,6 +22,81 @@ To time capture on your machine, run `npm run sync -- -v` (each line shows `capt
 `package-lock.json` is committed, and CI installs with `npm ci`. Commit lockfile changes along with any
 dependency change.
 
+## Dependency security
+
+Use `npm audit` and `npm audit signatures` from the repository root. Check installed versions as well as
+`package-lock.json`, since `node_modules` can lag behind the lockfile. Scan those exact versions against a
+source that also tracks malicious packages, such as [OSV](https://google.github.io/osv.dev/data/). For Android,
+run `gradlew.bat --offline buildEnvironment :app:dependencies --configuration releaseRuntimeClasspath`
+from `apps/android/android` to see the selected build and app dependencies. Check the Gradle distribution,
+Electron runtime, and sharp's bundled native libraries against their upstream advisories separately.
+
+### Audit on 2026-11-29
+
+The Windows and Android worktrees contained 497 distinct installed npm name/version pairs. OSV found no
+active advisories among those and 92 additional lockfile versions. npm reported zero advisories and verified
+100 registry signatures in the Windows tree and 518 in the Android tree. The Windows tree had older copies
+of `@babel/generator` (7.29.15), `@babel/helper-module-transforms` (7.29.14), and `@babel/traverse` (7.29.15)
+than the lockfile (7.29.16 for all three). OSV found no reports for those installed versions. The published
+tarball files also matched the installed copies checked for Electron's npm wrapper, esbuild and its Windows
+binary package, sharp and its Windows binary package, `screenshot-desktop`, and `react-native-udp`.
+
+- **Desktop runtime.** Electron 45.2.3 embeds Chromium 156.0.8078.80. The 45.5.0 release contains a newer
+  Chromium build and incorporates security updates released after 45.2.3.
+  [Installed release](https://releases.electronjs.org/release/v45.2.3) · [Updated release](https://releases.electronjs.org/release/v45.5.0) · [Chromium security update](https://chromereleases.googleblog.com/2026/11/extended-stable-update-for-desktop_01570615041.html)
+- **Windows CLI image processing.** The installed sharp 0.35.5 Windows x64 binary bundles libheif 1.23.5,
+  libpng 1.6.58, and Expat 2.8.5, which have upstream security fixes available. Sharp 0.35.6 uses updated
+  builds with libheif 1.23.7, libpng 1.6.59, and Expat 2.11.0. The CLI uses sharp for PNG export and
+  the screenshot fallback. App-level reachability of individual vulnerable paths was unverified.
+  [libheif advisory](https://github.com/strukturag/libheif/security/advisories/GHSA-jx54-6rm6-2cgj) · [libpng advisory](https://github.com/pnggroup/libpng/security/advisories/GHSA-qvg3-h654-xq3j) · [Expat changelog](https://github.com/libexpat/libexpat/blob/master/expat/Changes) · [sharp 0.35.6](https://github.com/lovell/sharp/releases/tag/v0.35.6) · [Bundled versions](https://github.com/lovell/sharp-libvips/releases/tag/v1.3.5)
+- **Android runtime.** React Native's Fresco and OkHttp dependency chain resolves Okio 2.9.0. The advisory
+  covers denial of service when reading malformed ZIP input and lists 3.4.0 as the fix on the 3.x line.
+  App-level reachability was unverified. [CVE-2023-3635](https://github.com/advisories/GHSA-w33c-445m-f8w7)
+- **Android build.** Gradle 9.4.1 is in the affected ranges for the version catalog and daemon advisories.
+  The checked-in wrapper JAR matches the published digest, and the wrapper properties omit
+  `distributionSha256Sum`. [Version catalogs](https://github.com/gradle/gradle/security/advisories/GHSA-3cfg-jpcr-gfp3) · [Daemon](https://github.com/gradle/gradle/security/advisories/GHSA-xwqc-3h47-hg64) · [Gradle checksums](https://gradle.org/release-checksums/)
+- **Android build classpath.** Android Gradle Plugin 9.2.1 pulls in seven packages with 11 advisories.
+  These are build dependencies in the resolved report.
+
+  | Installed dependency | Advisories |
+  | --- | --- |
+  | `bcprov-jdk18on` 1.79 | [Critical](https://github.com/advisories/GHSA-574f-3g2m-x479), [critical](https://github.com/advisories/GHSA-9pwp-9qqc-pr26), [high](https://github.com/advisories/GHSA-p93r-85wp-75v3), [high](https://github.com/advisories/GHSA-qp49-qgx5-5m26), [moderate](https://github.com/advisories/GHSA-c3fc-8qff-9hwx) |
+  | `bcpkix-jdk18on` 1.79 | [Moderate](https://github.com/advisories/GHSA-wg6q-6289-32hp) |
+  | Guava 33.3.1-jre | [High](https://github.com/advisories/GHSA-xxph-c9ww-hj94) |
+  | `jose4j` 0.9.5 | [High](https://github.com/advisories/GHSA-3677-xxcr-wjqv) |
+  | JDOM 2.0.6 | [High](https://github.com/advisories/GHSA-2363-cqg2-863c) |
+  | Commons Lang 3.16.0 | [Moderate](https://github.com/advisories/GHSA-j288-q9x7-2f5v) |
+  | Kotlin Gradle plugin 2.2.10 | [Moderate](https://github.com/advisories/GHSA-r937-wjx7-w2jp) |
+
+`react-native-udp` is a maintenance risk because its latest npm release, 4.1.7, dates to January 2023 and
+contains native networking code. `screenshot-desktop` 1.15.8 includes the earlier Windows command-injection
+fix, and GitHub withdrew a separate malware report after investigation.
+[UDP package](https://www.npmjs.com/package/react-native-udp) · [Screenshot releases](https://github.com/bencevans/screenshot-desktop/releases) · [Withdrawn report](https://github.com/advisories/GHSA-q2mc-9hgr-vmx2)
+
+### Upgrade compatibility
+
+- Electron 45.5.0 keeps the installed 45.x major and Node.js requirement. Sharp 0.35.6 fits the CLI's
+  `^0.35.4` range. Verify Electron with a Windows launch, shortcuts, and capture. Verify sharp with the CLI's
+  PNG export and screenshot fallback. [Electron release](https://releases.electronjs.org/release/v45.5.0) · [sharp release](https://github.com/lovell/sharp/releases/tag/v0.35.6)
+- OkHttp 4.12.0 declares Okio 3.6.0, above the 3.4.0 fix for CVE-2023-3635. This is a candidate for the
+  Android app because React Native 0.88.1 and 0.89.0-rc.3 both select OkHttp 4.9.2 and Okio 2.9.0.
+  Check `releaseRuntimeClasspath` and run a release APK on Android before accepting the change.
+  [OkHttp POM](https://repo.maven.apache.org/maven2/com/squareup/okhttp3/okhttp/4.12.0/okhttp-4.12.0.pom) · [React Native catalog](https://github.com/react/react-native/blob/v0.89.0-rc.3/packages/react-native/gradle/libs.versions.toml)
+- Gradle 9.9.3 fixes the cited Gradle distribution advisories and embeds Kotlin 2.4.21. React Native 0.88.1
+  builds its included Gradle plugins with Kotlin 2.2.0, which can fail to read Gradle API classes compiled
+  with Kotlin 2.4. Verify the included build as part of the upgrade. AGP 9.5.3 still declares Kotlin Gradle
+  plugin 2.2.10 and its SDK tooling uses Bouncy Castle 1.80.2, which remains in the affected range of
+  CVE-2026-8763. Recheck the resolved build classpath separately from the Gradle distribution.
+  [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html#kotlin) · [Android toolchain notes](https://developer.android.com/build/releases/agp-9-6-0-release-notes) · [AGP POM](https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.5.3/gradle-9.5.3.pom) · [SDK tooling POM](https://dl.google.com/dl/android/maven2/com/android/tools/sdk-common/32.5.3/sdk-common-32.5.3.pom) · [Bouncy Castle advisory](https://github.com/advisories/GHSA-9pwp-9qqc-pr26)
+
+### Windows update verification
+
+The Windows checkout upgraded to Electron 45.5.0 and sharp 0.35.6 after the 2026-11-29 audit. The
+installed Electron executable reported Chromium 156.0.8078.109. It loaded the built renderer, answered
+preload API calls and registered all 15 default shortcuts. Both the GDI capture helper and the CLI's sharp
+fallback returned a 32 × 18 frame. `npm run check` passed 270 tests, including PNG export. npm found zero
+advisories and verified all 108 registry signatures in the installed Windows tree.
+
 ## Scripts (repository root)
 
 | Script | Description |
@@ -45,8 +120,9 @@ npm run build -w @ambientlight/desktop # bundles main, preload and renderer into
 npm run typecheck -w @ambientlight/desktop
 ```
 
-- **Electron's runtime** (~100 MB) is installed separately. From the repo root, run `npx install-electron --no`
-  after `npm install`. Electron 45 downloads the runtime on demand through its own CLI. Electron Vite 6 reads
+- **Electron's runtime** is installed separately. From the repo root, run `npx install-electron --no` after
+  the first `npm install` and whenever the Electron version changes. Electron 45 downloads the runtime on
+  demand through its own CLI. Electron Vite 6 reads
   `node_modules/electron/path.txt` directly and reports `Electron uninstall` if the file is missing or empty.
   On Windows, if `node_modules/electron/dist/electron.exe` is already present and its file version and `dist/version`
   match the installed `electron/package.json` version, restore the missing `path.txt` with

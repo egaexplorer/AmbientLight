@@ -11,6 +11,13 @@ Targets: Windows PCs and Android only. Don't build, test or package for macOS, L
   there or use Node/DOM globals (`"types": []` enforces this). Put platform code in `apps/*` behind
   `UdpSocket` / `ScreenCapturer` / `ColorSink`.
 - ESM with NodeNext: relative imports need the `.js` suffix. Use `import type` for types.
+- Before installing any package, including an npm package or an updated version, vet the exact name and
+  version without installing or running it. Confirm the registry listing matches the intended project and
+  source repository. Check who first published it, who maintains it now, when it was first published, and
+  its release history. Look for independent reviews, issue reports, and security advisories. Check for
+  warning signs such as lookalike names, unexpected ownership changes, suspicious install scripts, and
+  unexplained obfuscated code. Leave the package uninstalled and explain the concern if you cannot verify
+  its identity or credible signs of malicious activity remain unresolved.
 - Verify changes with `npm run check` (build, type-check tests, run tests). Tests use `node:test` and fakes
   from `packages/core/test/helpers.ts`; they need no bulb or network.
 - The 16 open-source references are cloned (read-only, outside git) in

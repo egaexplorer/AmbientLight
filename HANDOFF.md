@@ -6,6 +6,9 @@ map, MVP plan) is in [docs/HANDOFF_DESKTOP.md](docs/HANDOFF_DESKTOP.md). This fi
 2026-11-21, whose items are all done.
 
 For current Android work, start with the **Android handoff** at the end of this file.
+The Windows checkout now uses Electron 45.5.0 and sharp 0.35.6. Startup, shortcut registration, and both
+Windows capture paths passed smoke checks. Android's Okio and Gradle follow-ups are in the
+[dependency audit](docs/DEVELOPMENT.md#audit-on-2026-11-29).
 
 ## 1. Where things stand (2026-11-28)
 
@@ -188,6 +191,7 @@ Desktop and CLI sync were idle. WiZ discovery and the desktop configuration both
 
 1. **Milestone 6.** Redesign Home and Choose bulb, add live brightness and response-speed controls, save the selected bulb and tuning, and check accessibility and error states. [Phone UI design](docs/ANDROID_UI_UX.md)
 2. **Milestone 7.** Build the internally signed APK and run POCO F5 clean-install and same-signer upgrade acceptance. Include the remaining milestone 2 handset discovery and applicable LAN permission checks, plus the longer handset latency and thermal runs. [Android test plan](docs/ANDROID_TEST_PLAN.md)
+3. **20 FPS comparison.** Test 10 and 20 FPS on a physical phone with the same clip and real bulb; record sustained frame rate, latency, thermal state and stalls before deciding whether to raise the 10 FPS default. [Performance test](docs/ANDROID_TEST_PLAN.md#image-quality-and-performance)
 
 Use the emulator and real bulb for routine work. Reserve the POCO F5 for handset-specific questions and final acceptance.
 

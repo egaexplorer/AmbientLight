@@ -104,7 +104,7 @@ look (by title or by picking one), start, watch the live colors, stop.
 
 ```powershell
 npm install
-npx install-electron --no    # one-time Electron runtime download (~100 MB)
+npx install-electron --no    # download the runtime for the installed Electron version
 npm run desktop
 ```
 

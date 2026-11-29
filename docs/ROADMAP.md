@@ -171,6 +171,8 @@ The phone APK runs in parallel with the desktop MVP. Follow the [Android develop
       `acquireLatestImage()`, respect `rowStride`, register the projection callback before
       `createVirtualDisplay` (Android 14+), and resize on rotation (namanb-lab, hyperion-android-reborn)
 - [x] Background 10 FPS WiZ sync in the bundled APK, verified on the emulator with a real bulb
+- [ ] Compare 10 and 20 FPS sync on a physical Android phone with a real bulb; measure sustained frame rate,
+      latency, heat and stalls before deciding whether to raise the Android default. [Test plan](ANDROID_TEST_PLAN.md#image-quality-and-performance)
 - [ ] Android TV support (see namanb-lab/wiz-sync); check which apps can be captured
 
 **Electron, from the reference study**
