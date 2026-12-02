@@ -161,7 +161,7 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
 
 **Android (`apps/android`)**
 
-The phone APK runs in parallel with the desktop MVP. Follow the [Android development plan](ANDROID_DEVELOPMENT_PLAN.md) and [Android test plan](ANDROID_TEST_PLAN.md). The first release covers one WiZ bulb and basic tuning. Android TV follows phone acceptance.
+The phone APK runs in parallel with the desktop MVP. Follow the [Android development plan](ANDROID_DEVELOPMENT_PLAN.md) and [Android test plan](ANDROID_TEST_PLAN.md). Milestone 6 includes one bulb, live tuning and manual film and game looks. Android TV is a planned target after phone acceptance. The [landscape design study and remote interaction notes](ANDROID_UI_UX.md#phone-tablet-and-future-android-tv) guide the future port.
 
 - [x] Android workspace and smoke screen using the public `@ambientlight/core` package
 - [x] Verify the smoke screen on a physical phone

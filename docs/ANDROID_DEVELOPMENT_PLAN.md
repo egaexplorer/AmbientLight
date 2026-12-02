@@ -1,6 +1,6 @@
 # Android phone development plan
 
-The first release is a private, sideloadable APK for one Android phone and one WiZ bulb. A user can find the bulb or enter its IP, start sync, switch to another app, change brightness and smoothing, and stop to restore the bulb. The APK runs with the PC disconnected. Android development runs in parallel with the December 12 desktop MVP. Android TV, multiple bulbs, film and game looks, title search, AI, and Play Store distribution come after phone acceptance.
+The first release is a private, sideloadable APK for one Android phone and one WiZ bulb. A user can find the bulb or enter its IP, start sync, switch to another app, adjust brightness and response, manually select a film or game look, and stop to restore the bulb. The APK runs with the PC disconnected. Milestone 6 includes manual looks. Android TV, multiple bulbs, title search, AI and Play Store distribution follow phone acceptance.
 
 ## Starting point
 

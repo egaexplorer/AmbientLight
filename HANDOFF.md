@@ -173,6 +173,8 @@ Bardi/Tuya bulbs stay a docs-only backlog item until the WiZ work is done.
 
 ## Android handoff · November 29, 2026
 
+The Milestone 6 branch is `codex/android-milestone-6`. See the [phone and 1080p tablet design](docs/ANDROID_UI_UX.md#phone-tablet-and-future-android-tv). Android TV is a future target with its own remote, legibility and capture acceptance. The November 29 results below are the baseline for this work.
+
 Resume in `E:\Project\AmbientLight` on `codex/android-stop-recovery`. Android milestones through 4 are on `main`. Milestone 5 was developed and tested in this checkout.
 
 | Milestone | Verified result |

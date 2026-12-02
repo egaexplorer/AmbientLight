@@ -2,9 +2,19 @@
 
 **Design target.** A person wants their room to follow whatever they watch on their phone. First use should get them from an unfamiliar bulb IP to a working light. On later visits, the main action should be one thumb tap away. During playback the notification provides the fastest way to stop.
 
-## Two views
+## Phone, tablet and future Android TV
 
-Home owns sync and tuning. **Choose bulb** opens a full-height selection view so the keyboard, search results and large text have room. Android Back returns to Home. Leaving Home during sync keeps the foreground service running. Opening its notification returns to the active controls. The first release uses these two views without a tab bar.
+The [approved phone study](design/android-card-study/AmbientLight-card-wireframe.png) defines Home, Choose a look and Preview and apply. Preserve the first-use and recovery paths from the [setup board](design/android-card-study/AmbientLight-setup-recovery.png). The room photograph is bundled sample art. The activity never displays a captured image.
+
+In portrait, put the look card first, bulb and response cards alongside one another, then the brightness stepper and a bottom Start or Stop action. The picker has Film & series and Game segments, two columns and No look. Opening a tile stages a candidate. Back discards it and returns focus to its tile. Apply returns Home and can change a running session.
+
+The **1920 × 1080 landscape study** shows [Home](design/android-card-study/tablet-home.jpg), [Choose a look](design/android-card-study/tablet-looks.jpg) and [Preview](design/android-card-study/tablet-preview.jpg). When space permits, put controls alongside the look card, show four preset columns and place preview details beside the scene. Respond to available width and font scale. A checkmark means applied. A contrasting outer outline means keyboard or remote focus. Moving focus alone never changes the bulb.
+
+An Android TV version is planned after phone acceptance. Share look definitions, session behavior and navigation semantics. Preserve discrete tuning and explicit Apply. Verify directional navigation, Back, viewing-distance legibility, screen-sharing availability and restoration on a physical TV before marking TV supported. If captions need more room at couch distance, use fewer columns. Keep the phone’s thumb-reachable bottom action.
+
+## Setup and sync
+
+Home owns sync and tuning. **Choose bulb** opens a full-height selection view so the keyboard, search results and large text have room. Android Back returns to Home. Leaving Home during sync keeps the foreground service running. Opening its notification returns to the active controls.
 
 ```text
 Home · running                      Choose bulb · search complete
