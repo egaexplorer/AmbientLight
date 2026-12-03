@@ -1,16 +1,30 @@
-import {SyncSession, WizLight, type FrameReport, type ScreenCapturer, type SetPilotParams} from '@ambientlight/core';
+import {previewRgb, SyncSession, WizLight, type ScreenCapturer, type SetPilotParams, type WizColor} from '@ambientlight/core';
 import {Buffer} from 'buffer';
 import {snapshot, verifyBulbRestore} from './testBulb';
-import {capture} from './screenCapture';
+import {capture, type CaptureStatus} from './screenCapture';
+import {optionsFor, readSettings, type Settings} from './settings';
 import {openSocket} from './udp';
 
 class CaptureStopped extends Error {}
 
-export async function runSync({runId, host}: {runId: number; host: string}) {
+// Hermes exposes the monotonic performance clock in both activity and headless tasks.
+declare const performance: {now(): number};
+
+// The activity and Headless JS task share the application's ReactHost. Only this task owns the session.
+let current: {runId: number; session: SyncSession} | undefined;
+export async function updateRunning(runId: number, settings: Settings) {
+  if (current?.runId === runId && current.session.state === 'running') {
+    await current.session.update({sync: optionsFor(settings)});
+  }
+}
+
+export async function runSync({runId, host, settings}: {runId: number; host: string; settings: string | null}) {
   let stopping = false;
   let detail = 'Screen sync stopped.';
+  let restoration: CaptureStatus['restoration'] = 'none';
   const stop = capture.waitForStop(runId).then(reason => {
     stopping = true;
+    if (current?.runId === runId) current = undefined;
     detail = reason;
   });
   const capturer: ScreenCapturer = {
@@ -32,19 +46,19 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
   let firstAt = 0;
   let lastAt = 0;
   let reportedAt = 0;
+  let lastColor: string | null = null;
 
-  function reportFrame(report: FrameReport) {
+  function reportFrame() {
     const now = performance.now();
     if (!frames) firstAt = now;
     else maxGap = Math.max(maxGap, now - lastAt);
     lastAt = now;
     frames++;
-    if (report.sent) sends++;
     if (frames === 1 || now - reportedAt >= 1000) {
       reportedAt = now;
       const fps = frames > 1 && now > firstAt ? ((frames - 1) * 1000 / (now - firstAt)).toFixed(2) : '…';
       capture.updateSync(runId, 'running',
-        `Syncing ${host} · ${fps} FPS · frames=${frames} sends=${sends} errors=${errors} maxGap=${Math.round(maxGap)}ms time=${Math.round(now - firstAt)}ms`);
+        `Syncing ${host} · ${fps} FPS · frames=${frames} sends=${sends} errors=${errors} maxGap=${Math.round(maxGap)}ms time=${Math.round(now - firstAt)}ms`, lastColor);
     }
   }
 
@@ -52,6 +66,12 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
     socket = await openSocket();
     if (!stopping) {
       light = new class extends WizLight {
+        override async setColor(color: WizColor) {
+          await super.setColor(color);
+          sends++;
+          const {r, g, b} = previewRgb(color);
+          lastColor = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+        }
         override async getPilot() {
           const state = await super.getPilot();
           if (session?.state === 'starting') {
@@ -61,9 +81,9 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
           return state;
         }
       }(host, socket);
-      session = new SyncSession({capturer, lights: [light], sync: {fps: 10}}, {
+      session = new SyncSession({capturer, lights: [light], sync: optionsFor(readSettings(settings))}, {
         onState(state) {
-          if (state === 'running') capture.updateSync(runId, state, `Syncing ${host} · Waiting for first update…`);
+          if (state === 'running') capture.updateSync(runId, state, `Syncing ${host} · Waiting for first update…`, null);
         },
         onFrame: reportFrame,
         onError(error) { if (!(error instanceof CaptureStopped)) errors++; },
@@ -73,6 +93,7 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
         },
       });
       await session.start();
+      if (!stopping) current = {runId, session};
       await stop;
     }
   } catch (error) {
@@ -80,11 +101,14 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
       detail = error instanceof Error ? error.message : String(error);
     }
   } finally {
+    if (current?.runId === runId) current = undefined;
     try {
       if (session?.state === 'running') {
+        restoration = 'unconfirmed';
         await session.stop();
         if (!light || !original) throw new Error('The original bulb state was unavailable.');
         await verifyBulbRestore(light, original);
+        restoration = 'verified';
         detail += ' Original bulb state restored and verified.';
       }
     } catch (error) {
@@ -96,6 +120,6 @@ export async function runSync({runId, host}: {runId: number; host: string}) {
       detail += ` Could not close the bulb connection. ${String(error)}`;
     }
     // React Native retires the headless task when its promise resolves.
-    await capture.finishSync(runId, detail);
+    await capture.finishSync(runId, detail, restoration);
   }
 }

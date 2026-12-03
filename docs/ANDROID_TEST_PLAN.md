@@ -125,3 +125,20 @@ Tested bundled APK 1.5 (code 6) from `codex/android-stop-recovery`, based on `13
 | Force-stop | Android killed the service while the bulb was blue at 100%. Relaunch showed an idle app, and the next Start requested new consent. The Windows probe restored and verified the baseline. |
 
 Windows `npm.cmd run check` passed all 270 tests. Android type-check, Gradle `:app:testDebugUnitTest` and `:app:assembleRelease`, and simulated startup cancellation and network loss checks passed. The [1.5 APK](../apps/android/android/app/build/outputs/apk/release/app-release.apk) SHA-256 is `4DCF2F98D9BEFA954787E92828C5E2988D5835D2D78E03FCC662DF60F4D18F0D`. Case logs and raw readbacks are under `apps/android/android/app/build/milestone-5`. The POCO F5 remains reserved for final acceptance.
+
+## Milestone 6 — phone controls
+
+December 3, 2026. Branch `codex/android-milestone-6`, based on `bf19ec8`. Bundled APK **1.6 (7)**, debug-key release variant, API 37 x86_64 emulator, app target 36. Local case logs, screenshots, UDP traces and independent bulb readbacks are in `apps/android/android/app/build/milestone-6/`. The final APK SHA-256 is `AD985D30B52344FE93A11EEC34175E540E98E2D8A5008DC9ED9A33D747291D42`.
+
+| Check | Observed |
+| --- | --- |
+| Setup | First use offered Choose bulb. Invalid IPv4 showed an inline error. With the loopback fixture offline, search offered retry and manual entry. A failed replacement kept the verified bulb. With the host broadcast hint on a cold launch, the emulator discovered the real bulb at 192.168.31.23. The visible test returned it to its original off state by independent readback. |
+| Live controls | The real bulb was ESP25_SHRGB_01, firmware 1.38.0. One cross-app run stayed on the same run ID through Sci-fi, Horror, Racing, Cozy and No look. Observed dimming was 85%, 45%, 85%, 95% and 90% respectively. The effective speed showed 95% for Racing and 40% for Cozy. Brightness and user response changed while syncing. The run recorded 368 frames at 9.99 FPS with zero reported errors. |
+| Restore | The room initially reported power off, 4000 K, 100%. Tests temporarily powered it on to verify the full active-state snapshot. Home Stop and notification Stop each restored on, 4000 K, 100% by independent readback. The test harness then restored the original off state and verified its remembered settings. |
+| Recovery | Consent cancellation returned to Ready. Startup cancellation against the delayed fixture recorded two reads and zero writes. System revocation and screen-off ended the service with verified restoration. An offline fixture at Stop produced Check your bulb. Force-stop during sync left a pending warning on cold launch and required fresh sharing consent. |
+| Design and accessibility | Inspected Home, Choose a look and Preview on the phone emulator and at 1920 × 1080. Also exercised 1.6× font scale, directional focus, Back, and the installed TalkBack service. The picker screenshot shows TalkBack focus. Spoken text and couch-distance legibility still need human evaluation. |
+| Regression | Before changes, the Windows suite passed 270 tests. After changes, all 273 tests passed, including Android settings and session-update cases. Android type-check, JVM tests and standalone release assembly passed. |
+
+The multi-look hardware run used the 1.6 candidate with SHA-256 `2E15E47122980326FF617EFE086CA437768C7D14BB38332DEAF96995F7C210E8`. Later revisions enlarged wide-screen controls and tied the swatch to successful local UDP sends. On the final APK, independent reads during cross-app capture showed Sci-fi at 85% and Horror at 45%. Home showed Last sent color. Stop restored 4000 K at 100%, and the room was returned to its original off state. Cold launch retained the real bulb, applied Sci-fi, 90% user ceiling and 70% response. The fixture was stopped and emulator display and accessibility settings were restored.
+
+The POCO F5 was deferred by the owner. Physical TV compatibility, remote acceptance, internal signing and the longer handset performance checks are still open.

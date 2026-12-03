@@ -1,6 +1,6 @@
 # Android debug app
 
-The standalone APK (version 1.5, code 6) can sync one WiZ bulb to the screen and run a separate bulb test by IPv4 address. Join the same LAN and enable WiZ local communication and Allow All Control.
+The standalone APK (version 1.6, code 7) syncs one WiZ bulb with the screen. Join the same LAN and enable WiZ local communication and Allow All Control.
 
 ## Run on Windows
 
@@ -31,7 +31,9 @@ Build the core, then run `apps/android/android/gradlew.bat -p apps/android/andro
 
 ## Automatic discovery
 
-Tap **Find bulbs**, then select a result to fill in its IP. Search only reads state. **Test bulb** runs the separate visible change and restoration check. On the emulator, the default broadcast stayed on its virtual subnet. During the discovery test on the old subnet, we launched the installed APK with `adb -s emulator-5554 shell am start -S -W -n com.ambientlight/.MainActivity --es lanBroadcast 192.168.18.255` before searching. Use the current host subnet broadcast when the emulator and bulb move to another network. Physical phones use their own network interfaces.
+Open **Choose bulb** on first use, or the bulb card on Home. Tap **Find bulbs** and select a result, or enter its IPv4 address. **Test and use this bulb** briefly changes the light and checks restoration before saving the address. After an empty search, retry discovery or use manual entry. To reach the host LAN behind emulator NAT, launch with its current broadcast address, for example `adb -s emulator-5554 shell am start -S -W -n com.ambientlight/.MainActivity --es lanBroadcast 192.168.31.255`. Physical phones use their own network interfaces.
+
+The APK targets SDK 36. On the standard API 37 emulator this uses the existing Internet permission for LAN traffic. If Android reports a permission error, the setup screen offers app settings and retry. Revisit runtime LAN permission when raising the target SDK. [Android local network permission](https://developer.android.com/privacy-and-security/local-network-permission)
 
 ## Live sync
 
@@ -41,4 +43,10 @@ Reopen I'm bien light to see the running session. Tap **Stop sync**, use **Stop*
 
 ## Diagnostics
 
-**Start screen capture** opens the same projection flow for capture diagnostics. The control screen reports the latest packed frame’s dimensions and center RGB. **Test bulb** runs the separate visible change and restoration check. Keep the controls open until the test reports the result.
+Open **Choose bulb → Capture diagnostics → Start screen capture** to inspect the latest packed frame dimensions and center RGB without driving a bulb.
+
+## Looks and tuning
+
+Open the wide look card, choose **Film & series**, **Game** or **No look**, then preview a tile. Back discards the candidate. Apply saves it and updates the current session. Preview uses a bundled photo, illustrative swatches and the shared look’s cap, white temperature and response. Screen content stays private.
+
+The brightness stepper covers 10–100%. A 90% limit with Sci-fi tops out at 85%. The response slider and step buttons cover 1–100%. A fast or calm game look can change effective response. The first run uses 100% brightness, 70% response and No look. Preferences survive relaunch. A new Start always requests fresh screen-sharing consent.

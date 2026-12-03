@@ -38,7 +38,8 @@ class CaptureService : Service() {
             private set
         internal var launching = false
         internal var stopOnLaunch = false
-        internal var lastDetail = "Screen capture is idle."
+        internal var lastDetail = ""
+        internal var lastRestoration = "none"
         private var nextRunId = 0
     }
 
@@ -63,6 +64,8 @@ class CaptureService : Service() {
         }
     }
     private var syncDetail = ""
+    internal var lastColor: String? = null
+        private set
     private val firstFrameTimeout = Runnable { fail("Timed out waiting for a screen frame.") }
     private val callback = object : MediaProjection.Callback() {
         override fun onStop() { requestStop("Screen sharing ended.") }
@@ -130,7 +133,10 @@ class CaptureService : Service() {
         val data = Arguments.createMap().apply {
             putInt("runId", runId)
             putString("host", address)
+            putString("settings", getSharedPreferences("controls", MODE_PRIVATE).getString("settings", null))
         }
+        // Android may kill the process before JS can record a restore result.
+        getSharedPreferences("controls", MODE_PRIVATE).edit().putString("pendingRestore", address).apply()
         HeadlessJsTaskContext.getInstance(context).startTask(HeadlessJsTaskConfig(TASK, data, 0, true))
         taskStarted = true
     }
@@ -144,7 +150,8 @@ class CaptureService : Service() {
         else promise.reject("BUSY", "A screen sync task is already registered.")
     }
 
-    internal fun updateSync(state: String, detail: String) {
+    internal fun updateSync(state: String, detail: String, color: String?) {
+        if (color != null) lastColor = color
         if (state == "running" && phase != "stopping") phase = state
         syncDetail = detail
     }
@@ -159,11 +166,15 @@ class CaptureService : Service() {
         if (!taskStarted) finish(stopDetail)
     }
 
-    internal fun finish(detail: String) {
+    internal fun finish(detail: String, restoration: String = "none") {
         if (finishing) return
         finishing = true
         phase = "stopping"
         lastDetail = detail
+        lastRestoration = restoration
+        if (host != null && restoration != "unconfirmed") {
+            getSharedPreferences("controls", MODE_PRIVATE).edit().remove("pendingRestore").apply()
+        }
         stopSelf()
     }
 
@@ -251,7 +262,10 @@ class CaptureService : Service() {
         projection?.unregisterCallback(callback)
         projection?.stop()
         frame = null
-        if (!finishing) lastDetail = "Screen capture stopped."
+        if (!finishing) {
+            lastDetail = if (taskStarted) "Screen sharing ended. Check the bulb in the WiZ app." else "Screen capture stopped."
+            lastRestoration = if (taskStarted) "unconfirmed" else "none"
+        }
         instance = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()

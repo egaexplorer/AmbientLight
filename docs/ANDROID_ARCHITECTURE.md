@@ -59,6 +59,8 @@ flowchart TD
 
 ## State and failure boundaries
 
-Milestone 6 will persist the selected IPv4 address, brightness cap and smoothing in app-private preferences. Snapshot, grant, frame bytes, sockets and task state live only for the active session. After process death, launch idle and request fresh consent on Start. A hard termination can interrupt restoration. A successful UDP send confirms local dispatch only; use physical readback when signing off restoration.
+App-private SharedPreferences store the verified IPv4 address, brightness limit, response and category-qualified look. Each service starts its headless task with a settings snapshot. The visible activity and headless task share the application’s ReactHost. Committed changes target the running session by run ID and pass the complete calibration, pace and hue to its queued update method. Stop retains the original bulb snapshot across engine updates. The UI samples the latest sent color at diagnostic-report cadence.
+
+The native service records a pending-restore address before starting the task. Normal shutdown clears it after cleanup or retains it for an unconfirmed restore. After process death the app opens idle, reports the unresolved address and asks for fresh consent on Start. Grant, bulb snapshot and frame bytes live only in memory.
 
 The Headless JS task uses the shared engine’s timer at 10 FPS. The prototype uses react-native-udp for direct bulb control and the Kotlin socket for broadcast discovery. See the [development milestones](ANDROID_DEVELOPMENT_PLAN.md) and [hardware acceptance tests](ANDROID_TEST_PLAN.md).

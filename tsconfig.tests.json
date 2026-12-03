@@ -10,6 +10,6 @@
     "types": ["node"]
   },
   "include": ["packages/*/src", "packages/*/test", "apps/*/src", "apps/*/test"],
-  // The desktop app has DOM and JSX code and its own tsconfigs (npm run typecheck -w @ambientlight/desktop).
-  "exclude": ["apps/desktop"]
+  // Desktop and Android type-check their tests under their platform-specific configs.
+  "exclude": ["apps/desktop", "apps/android"]
 }

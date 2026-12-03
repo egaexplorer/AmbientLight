@@ -1,10 +1,11 @@
-import {useEffect, useState} from 'react';
-import {AppState, Button, Keyboard, PermissionsAndroid, Platform, Text} from 'react-native';
+import {useEffect, useRef, useState} from 'react';
+import {AppState, Keyboard, PermissionsAndroid, Platform} from 'react-native';
 import {capture, type CaptureStatus} from './screenCapture';
 import {validateBulbIp} from './testBulb';
 
 export function useCaptureControls(host: string) {
-  const [status, setStatus] = useState<CaptureStatus>({phase: 'idle', detail: '', host: null, runId: 0});
+  const [status, setStatus] = useState<CaptureStatus>({phase: 'idle', detail: '', host: null, runId: 0, restoration: 'none', lastColor: null});
+  const starting = useRef(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
   const active = status.phase !== 'idle';
@@ -29,7 +30,8 @@ export function useCaptureControls(host: string) {
   }, []);
 
   async function start(sync: boolean) {
-    if (pending || active) return;
+    if (starting.current || active) return;
+    starting.current = true;
     setPending(true);
     setNotice('');
     Keyboard.dismiss();
@@ -38,34 +40,19 @@ export function useCaptureControls(host: string) {
       if (Number(Platform.Version) >= 33) {
         await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
       }
+      if (!starting.current) return;
       const outcome = await capture.start(address);
       if (outcome) setNotice(outcome);
       setStatus(await capture.status());
     } catch (error) { setNotice(String(error)); }
-    finally { setPending(false); }
+    finally { starting.current = false; setPending(false); }
   }
 
   function stop() {
+    starting.current = false;
     setNotice('');
     capture.stop();
   }
 
   return {status, active, pending, notice, start, stop};
-}
-
-export function CaptureControls({controls, blocked, host}: {
-  controls: ReturnType<typeof useCaptureControls>;
-  blocked: boolean;
-  host: string;
-}) {
-  const {status, active, pending, notice, start, stop} = controls;
-  return <>
-    <Button title={active && status.host ? 'Stop sync' : 'Start sync'}
-      onPress={() => active ? stop() : start(true)}
-      disabled={blocked || pending || status.phase === 'stopping' || (active ? !status.host : !host.trim())}/>
-    <Button title={active && !status.host ? 'Stop screen capture' : 'Start screen capture'}
-      onPress={() => active ? stop() : start(false)}
-      disabled={blocked || pending || status.phase === 'stopping' || (active && status.host !== null)}/>
-    <Text style={{color: '#eee'}}>{notice || status.detail}</Text>
-  </>;
 }

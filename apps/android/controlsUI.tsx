@@ -1,0 +1,142 @@
+import {useEffect, useRef, useState, type ComponentRef, type ReactNode} from 'react';
+import {AccessibilityInfo, findNodeHandle, Image, Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View,
+  type AccessibilityState, type StyleProp, type TextProps, type ViewStyle} from 'react-native';
+
+const art = {
+  back: require('./art/back.png'),
+  bolt: require('./art/bolt.png'),
+  bulb: require('./art/bulb.png'),
+  check: require('./art/check.png'),
+  clear: require('./art/clear.png'),
+  compass: require('./art/compass.png'),
+  eye: require('./art/eye.png'),
+  film: require('./art/film.png'),
+  flag: require('./art/flag.png'),
+  game: require('./art/game.png'),
+  heart: require('./art/heart.png'),
+  layers: require('./art/layers.png'),
+  leaf: require('./art/leaf.png'),
+  moon: require('./art/moon.png'),
+  planet: require('./art/planet.png'),
+  play: require('./art/play.png'),
+  right: require('./art/right.png'),
+  smile: require('./art/smile.png'),
+  spark: require('./art/spark.png'),
+  speed: require('./art/speed.png'),
+  star: require('./art/star.png'),
+  stop: require('./art/stop.png'),
+  sun: require('./art/sun.png'),
+  target: require('./art/target.png'),
+};
+export type SymbolName = keyof typeof art;
+export const room = require('./art/room.jpg');
+export const colors = {
+  bg: '#151719', surface: '#27292c', selected: '#263238', text: '#f4f3ee',
+  muted: '#bec0c0', cream: '#e8e5dc', ink: '#202020', sand: '#ddd5c7', warn: '#f2c48d',
+};
+export function useControlScale() {
+  const {width, height, fontScale} = useWindowDimensions();
+  return width > height && width / Math.max(fontScale, 1) >= 720 ? Math.min(1.65, Math.max(1, width / 920)) : 1;
+}
+export function Text(props: TextProps) {
+  const scale = useControlScale();
+  const size = StyleSheet.flatten(props.style)?.fontSize ?? 14;
+  return <NativeText {...props} style={[props.style, {fontSize: size * scale}]}/>;
+}
+export function Icon({name, tint = colors.text, size = 22}: {name: SymbolName; tint?: string; size?: number}) {
+  const scaled = size * useControlScale();
+  return <Image accessible={false} source={art[name]} style={{width: scaled, height: scaled, tintColor: tint}} />;
+}
+
+type TapProps = {
+  label: string; onPress(): void; children: ReactNode; style?: StyleProp<ViewStyle>;
+  disabled?: boolean; selected?: boolean; restoreFocus?: boolean;
+};
+export function Tap({label, onPress, children, style, disabled, selected, restoreFocus}: TapProps) {
+  const [focused, setFocused] = useState(false);
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!restoreFocus) return;
+    const frame = requestAnimationFrame(() => {
+      ref.current?.focus();
+      const tag = findNodeHandle(ref.current);
+      if (tag) AccessibilityInfo.setAccessibilityFocus(tag);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [restoreFocus]);
+  const state: AccessibilityState = {disabled: !!disabled};
+  if (selected !== undefined) state.selected = selected;
+  return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label} accessibilityState={state}
+    disabled={disabled} focusable={!disabled} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+    onPress={onPress} style={({pressed}) => [ui.tap, style, focused && ui.focus, (pressed || disabled) && {opacity: disabled ? 0.5 : 0.8}]}>
+    {children}
+  </Pressable>;
+}
+
+export function Action({title, icon, onPress, disabled, primary = false}: {
+  title: string; icon?: SymbolName; onPress(): void; disabled?: boolean; primary?: boolean;
+}) {
+  const tint = primary ? colors.ink : colors.text;
+  const scale = useControlScale();
+  return <Tap label={title} onPress={onPress} disabled={disabled} style={[ui.action, {minHeight: 50 * scale}, primary && {backgroundColor: colors.cream}]}>
+    {icon && <Icon name={icon} tint={tint}/>}<Text style={[ui.label, {color: tint}]}>{title}</Text>
+  </Tap>;
+}
+
+export function Stepper({title, value, min, step, onChange, detail, quiet = false, disabled = false}: {
+  title: string; value: number; min: number; step: number; onChange(n: number): void; detail: string;
+  quiet?: boolean; disabled?: boolean;
+}) {
+  const ink = quiet ? colors.text : colors.ink;
+  const scale = useControlScale();
+  const [draft, setDraft] = useState<number | null>(null);
+  const trackWidth = useRef(1);
+  const position = (x: number) => Math.round(min + (100 - min) * Math.max(0, Math.min(1, x / trackWidth.current)));
+  const shown = draft ?? value;
+  const change = (delta: number) => onChange(Math.max(min, Math.min(100, value + delta)));
+  return <View style={[ui.card, {backgroundColor: quiet ? colors.surface : colors.sand, gap: 9 * scale, padding: 16 * scale}]}>
+    <View style={ui.row}><Icon name={title === 'Brightness limit' ? 'sun' : 'speed'} tint={ink}/>
+      <Text style={[ui.label, {color: ink}]}>{title}</Text></View>
+    <View style={[ui.row, {justifyContent: 'space-between'}]}>
+      <Tap label={`Lower ${title.toLowerCase()}`} onPress={() => change(-step)} disabled={disabled || value <= min} style={ui.round}>
+        <Text style={[ui.symbol, {color: ink}]}>−</Text></Tap>
+      <Text accessible accessibilityRole="adjustable" accessibilityLabel={title}
+        accessibilityValue={{min, max: 100, now: value, text: value + '%'}} accessibilityState={{disabled}}
+        accessibilityActions={[{name: 'increment'}, {name: 'decrement'}]}
+        onAccessibilityAction={e => {if (!disabled) change(e.nativeEvent.actionName === 'increment' ? step : -step);}}
+        style={[ui.value, {color: ink}]}>{shown}%</Text>
+      <Tap label={`Raise ${title.toLowerCase()}`} onPress={() => change(step)} disabled={disabled || value >= 100} style={ui.round}>
+        <Text style={[ui.symbol, {color: ink}]}>+</Text></Tap>
+    </View>
+    {title === 'Response speed' && <View accessible={false} importantForAccessibility="no-hide-descendants"
+      onLayout={e => {trackWidth.current = Math.max(1, e.nativeEvent.layout.width);}}
+      onStartShouldSetResponder={() => !disabled}
+      onResponderGrant={e => setDraft(position(e.nativeEvent.locationX))}
+      onResponderMove={e => setDraft(position(e.nativeEvent.locationX))}
+      onResponderRelease={e => {setDraft(null); if (!disabled) onChange(position(e.nativeEvent.locationX));}}
+      onResponderTerminate={() => setDraft(null)}
+      style={{height: 48, justifyContent: 'center', marginHorizontal: 8}}>
+      <View pointerEvents="none" style={{height: 4, borderRadius: 2, backgroundColor: '#888780'}}>
+        <View style={{height: 4, width: `${(shown-min)/(100-min)*100}%`, backgroundColor: ink}}/>
+        <View style={{width: 18, height: 18, borderRadius: 9, backgroundColor: ink, position: 'absolute',
+          top: -7, left: `${(shown-min)/(100-min)*100}%`, marginLeft: -9}}/>
+      </View></View>}
+    <Text style={[ui.note, {color: ink, textAlign: 'center'}]}>{detail}</Text>
+  </View>;
+}
+
+export const ui = StyleSheet.create({
+  root: {flex: 1, backgroundColor: colors.bg}, body: {flexGrow: 1, paddingHorizontal: 16, paddingVertical: 12, gap: 12},
+  header: {flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16},
+  row: {flexDirection: 'row', alignItems: 'center', gap: 9}, stack: {gap: 10},
+  card: {backgroundColor: colors.surface, padding: 16, borderRadius: 20, gap: 9},
+  tap: {minHeight: 48, borderWidth: 2, borderColor: 'transparent', borderRadius: 16},
+  focus: {borderColor: '#88cce5'}, action: {backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 10,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 32},
+  title: {fontSize: 32, fontWeight: '700', letterSpacing: -1, color: colors.text},
+  label: {fontSize: 16, fontWeight: '600', color: colors.text, flexShrink: 1},
+  note: {fontSize: 14, color: colors.muted, flexShrink: 1}, text: {fontSize: 16, color: colors.text},
+  round: {width: 50, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 28, backgroundColor: '#85837a40'},
+  symbol: {fontSize: 25}, value: {fontSize: 38, fontWeight: '500', flexShrink: 1, fontVariant: ['tabular-nums']},
+  footer: {paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12, gap: 6},
+});

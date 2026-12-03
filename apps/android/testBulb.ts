@@ -1,4 +1,8 @@
-import {pilotToRestoreParams, WizLight, type PilotState, type SetPilotParams} from '@ambientlight/core';
+import {
+  bulbKindFromModule, isSignedResponse, pilotToRestoreParams, WizLight, WizResponseError, WizTimeoutError,
+  WIZ_ERROR_INVALID_PARAMS, WIZ_ERROR_SECURITY, type PilotState, type SetPilotParams,
+} from '@ambientlight/core';
+import {validHost} from './settings';
 import {openSocket} from './udp';
 
 export function snapshot(state: PilotState) {
@@ -26,10 +30,7 @@ export async function verifyBulbRestore(light: WizLight, original: SetPilotParam
 }
 
 export function validateBulbIp(ip: string): string {
-  const parts = ip.split('.');
-  if (parts.length !== 4 || parts.some(p => !/^(0|[1-9]\d{0,2})$/.test(p) || Number(p) > 255)
-    || Number(parts[0]) === 0 || Number(parts[0]) >= 224 || parts[3] === '255')
-    throw Error('Enter the IPv4 address of one bulb.');
+  if (!validHost(ip)) throw Error('Enter the IPv4 address of one bulb.');
   return ip;
 }
 
@@ -39,14 +40,30 @@ export async function testBulb(ip: string, report: (text: string) => void) {
   try {
     const light = new WizLight(ip, socket);
     report('Reading bulb…');
-    const original = snapshot(await light.getPilot());
+    const reply = await light.request('getPilot');
+    if (reply.error) throw new WizResponseError(ip, reply);
+    const original = snapshot(reply.result ?? {});
+    const system = await light.getSystemConfig().catch(() => undefined);
+    const kind = bulbKindFromModule(system?.moduleName);
+    if (kind !== 'color' && kind !== 'unknown') throw Error('Screen sync needs a color WiZ bulb. Choose another bulb.');
     // Power-only for an off bulb preserves its remembered color.
     const change: SetPilotParams = original.state
       ? {state: true, temp: original.temp === 4000 ? 5000 : 4000, dimming: 45}
       : {state: true};
     try {
       report('Testing light…');
-      await light.setPilotConfirmed(change);
+      try {
+        await light.setPilotConfirmed(change);
+      } catch (error) {
+        if (error instanceof WizTimeoutError) throw Error('The bulb didn’t confirm the test. Check its Wi-Fi and try again.');
+        if (error instanceof WizResponseError) {
+          if (error.code === WIZ_ERROR_SECURITY || (error.code === WIZ_ERROR_INVALID_PARAMS && isSignedResponse(reply))) {
+            throw Error('In WiZ, open Settings → Security and enable Allow local communication and Allow All Control.');
+          }
+          throw Error('The bulb rejected the change. Check its local control settings in WiZ.');
+        }
+        throw error;
+      }
       await wait(800);
       const observed = await light.getPilot();
       if (!Object.entries(change).every(([key, value]) => observed[key as keyof PilotState] === value))
@@ -61,6 +78,9 @@ export async function testBulb(ip: string, report: (text: string) => void) {
       await verifyBulbRestore(light, original);
     }
     report('Test passed. Original state restored and verified.');
+  } catch (error) {
+    if (error instanceof WizTimeoutError) throw Error('No reply. Check bulb power, the IP address and that both devices are on the same Wi-Fi.');
+    throw error;
   } finally {
     await socket.close();
   }

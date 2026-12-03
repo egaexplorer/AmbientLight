@@ -34,7 +34,7 @@ Windows capture paths passed smoke checks. Android's Okio and Gradle follow-ups 
 | AI look tuning (Gemini or Groq) | Built, on `main` | Fakes and live summaries only. **No real AI answer yet**: `.env` has empty keys, so the model id `gemini-3.5-flash-lite` and the prompt are unproven |
 | Desktop keyboard shortcuts for looks | Built, on local `main` | Unit tests and the browser preview. Manual testing in the running app is pending |
 | Rain signal (`npm run rain`) | Parked option | Live weather data, fake bulb |
-| Android phone app | Standalone 1.4 APK passed live sync on the Android Studio emulator | 10 FPS with Metro disconnected, real-bulb readbacks through rotation and verified restoration. The POCO F5 passed the earlier standalone smoke test. |
+| Android phone app | Standalone 1.6 APK with verified bulb setup, manual looks and live tuning | API 37 emulator and real WiZ bulb tested. POCO F5 acceptance is deferred. See the Android handoff below. |
 
 **Deadlines**
 
@@ -175,7 +175,7 @@ Bardi/Tuya bulbs stay a docs-only backlog item until the WiZ work is done.
 
 The Milestone 6 branch is `codex/android-milestone-6`. See the [phone and 1080p tablet design](docs/ANDROID_UI_UX.md#phone-tablet-and-future-android-tv). Android TV is a future target with its own remote, legibility and capture acceptance. The November 29 results below are the baseline for this work.
 
-Resume in `E:\Project\AmbientLight` on `codex/android-stop-recovery`. Android milestones through 4 are on `main`. Milestone 5 was developed and tested in this checkout.
+Milestone 5 was developed on `codex/android-stop-recovery` in this checkout and subsequently merged into `main` before the Milestone 6 branch.
 
 | Milestone | Verified result |
 | --- | --- |
@@ -191,7 +191,7 @@ Desktop and CLI sync were idle. WiZ discovery and the desktop configuration both
 
 ### Remaining Android work
 
-1. **Milestone 6.** Redesign Home and Choose bulb, add live brightness and response-speed controls, save the selected bulb and tuning, and check accessibility and error states. [Phone UI design](docs/ANDROID_UI_UX.md)
+1. **Milestone 6 handoff.** Review the phone and wide layouts on branch `codex/android-milestone-6`. The implemented controls, saved settings, real-bulb results and remaining validation are in the [Milestone 6 test record](docs/ANDROID_TEST_PLAN.md#milestone-6--phone-controls).
 2. **Milestone 7.** Build the internally signed APK and run POCO F5 clean-install and same-signer upgrade acceptance. Include the remaining milestone 2 handset discovery and applicable LAN permission checks, plus the longer handset latency and thermal runs. [Android test plan](docs/ANDROID_TEST_PLAN.md)
 3. **20 FPS comparison.** Test 10 and 20 FPS on a physical phone with the same clip and real bulb; record sustained frame rate, latency, thermal state and stalls before deciding whether to raise the 10 FPS default. [Performance test](docs/ANDROID_TEST_PLAN.md#image-quality-and-performance)
 
@@ -199,4 +199,4 @@ Use the emulator and real bulb for routine work. Reserve the POCO F5 for handset
 
 **Resume prompt**
 
-> Continue Android milestone 6 in E:\Project\AmbientLight. Preserve existing edits and read the Android handoff, development plan, test plan and UI design. Revise the visual design and build the Home and Choose bulb flow with live tuning and saved settings. Use the emulator for routine checks and keep the POCO F5 for handset-specific issues and final acceptance.
+> Resume Android from `codex/android-milestone-6`. Read the Milestone 6 test record before starting the internal APK handoff. Use the emulator for routine checks. The owner deferred POCO F5 testing. Android TV is planned after phone acceptance.

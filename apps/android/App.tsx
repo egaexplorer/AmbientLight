@@ -1,60 +1,177 @@
-import {useRef, useState} from 'react';
-import {Button, Keyboard, ScrollView, StyleSheet, Text, TextInput} from 'react-native';
-import {getPilotMessage, parseResponse, WIZ_PORT} from '@ambientlight/core';
-import {NativeModules} from 'react-native';
-import {CaptureControls, useCaptureControls} from './CaptureControls';
-import {testBulb} from './testBulb';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {AccessibilityInfo, BackHandler, ScrollView, StatusBar, useWindowDimensions, View} from 'react-native';
+import {useCaptureControls} from './CaptureControls';
+import {ChooseBulb} from './ChooseBulb';
+import {Action, colors, Icon, Stepper, Tap, Text, ui, useControlScale, type SymbolName} from './controlsUI';
+import {groupName, lookName, Picker, Preview, Scene} from './LookScreens';
+import {capture} from './screenCapture';
+import {defaults, optionsFor, readSettings, type Group, type LookId, type Settings} from './settings';
+import {updateRunning} from './syncTask';
+
+type Page = 'home' | 'bulb' | 'speed' | 'looks' | 'preview' | 'diagnostics';
+function QuickCard({title, icon, value, disabled, onPress, focus}: {
+  title: string; icon: SymbolName; value: string; disabled?: boolean; onPress(): void; focus?: boolean;
+}) {
+  const scale = useControlScale();
+  return <Tap label={title + ', ' + value} disabled={disabled} onPress={onPress} restoreFocus={focus}
+    style={[ui.card,{flex: 1, gap: 4 * scale, padding: 11 * scale}]}>
+    <View style={[ui.row,{justifyContent: 'space-between'}]}><Icon name={icon} tint="#ded1ba"/>
+      <Icon name="right" size={16} tint={colors.muted}/></View>
+    <Text style={ui.label}>{title}</Text><Text style={ui.note}>{value}</Text></Tap>;
+}
 
 export default function App() {
-  const [ip, setIp] = useState('');
-  const controls = useCaptureControls(ip);
-  const bulbControlsBusy = controls.active || controls.pending;
-  const [message, setMessage] = useState('');
+  const [page, setPage] = useState<Page>('home');
+  const [settings, setSettings] = useState(defaults);
+  const saved = useRef(settings);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const running = useRef(false);
-  const [addresses, setAddresses] = useState<string[]>([]);
-  async function run(action: 'search' | 'test') {
-    if (running.current || bulbControlsBusy) return;
-    running.current = true;
-    setBusy(true);
-    Keyboard.dismiss();
+  const [saving, setSaving] = useState(false);
+  const writes = useRef<Promise<void>>(Promise.resolve());
+  const [candidate, setCandidate] = useState<LookId>('none');
+  const [group, setGroup] = useState<Group>('film');
+  const [returnFocus, setReturnFocus] = useState('');
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const {width, height, fontScale} = useWindowDimensions();
+  const wide = width > height && width / Math.max(fontScale, 1) >= 720;
+  const controls = useCaptureControls(settings.host);
+  const {status, pending, active, notice} = controls;
+  const running = status.phase === 'running';
+  const transition = pending || status.phase === 'starting' || status.phase === 'stopping';
+  const canTune = ready && !transition;
+  const opts = optionsFor(settings);
+  const effective = Math.round(opts.smoothing * 100);
+
+  async function load() {
     try {
-      if (action === 'test') {
-        await testBulb(ip.trim(), setMessage);
-      } else {
-        setAddresses([]);
-        setMessage('Searching for bulbs…');
-        const replies: {address: string; message: string}[] =
-          await NativeModules.BulbDiscovery.search(getPilotMessage(), WIZ_PORT);
-        const found = new Set<string>();
-        for (const reply of replies) {
-          const parsed = parseResponse(reply.message);
-          if (parsed?.method === 'getPilot' && typeof parsed.result?.state === 'boolean') found.add(reply.address);
-        }
-        setAddresses([...found].sort());
-        setMessage(found.size ? 'Select a bulb to test.' : 'No bulbs found. Search again or enter an IP address.');
-      }
-    }
-    catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
-    finally { running.current = false; setBusy(false); }
+      setError('');
+      const value = readSettings(await capture.readSettings());
+      saved.current = value; setSettings(value); setReady(true);
+    } catch {setError('Could not load saved controls. Try again.');}
   }
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.screen}>
-    <Text style={styles.title}>Test a WiZ bulb</Text>
-    <Text style={styles.text}>Join the bulb’s Wi-Fi. The test briefly changes the light and restores its previous state.</Text>
-    <Button title="Find bulbs" disabled={busy || bulbControlsBusy} onPress={() => run('search')} />
-    {addresses.map(address => <Button key={address} title={`WiZ bulb · ${address}`} disabled={busy || bulbControlsBusy}
-      onPress={() => { setIp(address); setMessage('Selected ' + address); }} />)}
-    <Text style={styles.text}>Bulb IP address</Text>
-    <TextInput accessibilityLabel="Bulb IP address" placeholder="192.168.1.42" placeholderTextColor="#aaa"
-      style={styles.input} keyboardType="decimal-pad" value={ip} onChangeText={setIp} editable={!busy && !bulbControlsBusy} />
-    <Button title="Test bulb" disabled={busy || bulbControlsBusy || !ip.trim()} onPress={() => run('test')} />
-    <Text accessibilityLiveRegion="polite" style={styles.text}>{message}</Text>
-    <CaptureControls controls={controls} blocked={busy} host={ip} />
-  </ScrollView>;
+  useEffect(() => {
+    void load();
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => listener.remove();
+  }, []);
+
+  // Serialize rapid taps and persist before applying to the matching run. Start waits for pending writes.
+  function save(changes: Partial<Settings>) {
+    const next = {...saved.current, ...changes};
+    const run = status.runId;
+    saved.current = next; setSettings(next); setSaving(true); setError('');
+    const operation = writes.current.then(async () => {
+      await capture.saveSettings(JSON.stringify(next));
+      await updateRunning(run, next);
+    });
+    const settled = operation.catch(() => {});
+    writes.current = settled;
+    return operation.catch(async err => {
+      if (saved.current === next) {
+        await load();
+        setError('Could not apply this setting. Try again.');
+      }
+      throw err;
+    }).finally(() => {if (writes.current === settled) setSaving(false);});
+  }
+
+  function open(next: Page) {setReturnFocus(''); setPage(next);}
+  function home(focus = '') {setReturnFocus(focus); setPage('home');}
+  function back() {
+    if (page === 'home') return false;
+    if (busy) return true;
+    if (page === 'preview') {setReturnFocus(candidate); setPage('looks');}
+    else if (page === 'diagnostics' && !active && !pending) open('bulb');
+    else home(page);
+    return true;
+  }
+  useEffect(() => {
+    const handler = BackHandler.addEventListener('hardwareBackPress', back);
+    return () => handler.remove();
+  });
+  function picker() {setGroup(settings.look.startsWith('game:') ? 'game' : 'film'); open('looks');}
+  function preview(id: LookId) {setCandidate(id); open('preview');}
+  const commit = (changes: Partial<Settings>) => {void save(changes).catch(() => {});};
+
+  const stateTitle = pending ? 'Waiting for sharing' : status.phase === 'starting' ? 'Starting sync…'
+    : status.phase === 'stopping' ? 'Stopping sync…' : running ? 'Syncing' : settings.host ? 'Ready' : 'Setup';
+  const header = page === 'home' ? 'I’m bien light' : page === 'preview' ? groupName(candidate)
+    : page === 'looks' ? 'Sync looks' : page === 'speed' ? 'Tuning' : page === 'bulb' ? 'Bulb setup' : 'Diagnostics';
+  let title = '';
+  let content: ReactNode;
+  let footer: ReactNode;
+  if (page === 'home') {
+    const hasBulb = !!(status.host || settings.host);
+    title = !ready ? 'Opening controls…' : hasBulb ? 'Sync controls' : 'Choose a WiZ bulb';
+    const showHome = ready && hasBulb;
+    const startLabel = status.phase === 'stopping' ? 'Stopping sync…' : active || pending ? 'Stop sync'
+      : status.detail ? 'Start again' : 'Start sync';
+    const command = active && !status.host
+      ? <Action primary title="Stop screen capture" icon="stop" onPress={controls.stop}/>
+      : hasBulb
+      ? <Action primary icon={active || pending ? 'stop' : 'play'} title={startLabel} disabled={!ready || (!active && saving) || status.phase === 'stopping'}
+          onPress={() => active || pending ? controls.stop() : void controls.start(true)}/>
+      : <Action primary title="Choose bulb" icon="bulb" disabled={!ready} onPress={() => open('bulb')}/>;
+    const action = <View style={ui.stack}>
+      {hasBulb && !active && !pending && <Text style={ui.note}>Android will ask which screen or app to share.</Text>}{command}</View>;
+    const look = <Tap label={'Choose sync look, ' + lookName(settings.look)} onPress={picker} restoreFocus={returnFocus === 'looks'}
+      style={{overflow: 'hidden',borderRadius: 20}}><Scene look={settings.look} hero quiet={active} wide={wide}/></Tap>;
+    const tuning = <View style={ui.stack}>
+      <View style={{flexDirection: fontScale > 1.7 ? 'column' : 'row', gap: 8}}>
+        <QuickCard title="WiZ bulb" icon="bulb" value={status.host || settings.host} disabled={active || pending} focus={returnFocus === 'bulb'} onPress={() => open('bulb')}/>
+        <QuickCard title="Response speed" icon="speed" value={effective + '%'} disabled={!canTune} focus={returnFocus === 'speed'} onPress={() => open('speed')}/>
+      </View>
+      <Stepper title="Brightness limit" value={settings.brightness} min={10} step={5} quiet={active} disabled={!canTune}
+        detail={settings.look === 'none' ? 'Maximum bulb brightness' : `Up to ${Math.round(opts.calibration.maxDimming)}% with ${lookName(settings.look)}`}
+        onChange={brightness => commit({brightness})}/>
+      {running && <View style={ui.row}>
+        <View style={{width: 16,height: 16,borderRadius: 8,backgroundColor: reduceMotion ? colors.muted : status.lastColor || colors.surface}}/>
+        <Text style={ui.note}>{reduceMotion ? 'Screen sync is running' : status.lastColor ? 'Last sent color' : 'Waiting for first color…'}</Text></View>}
+    </View>;
+    content = <>{showHome ? wide ? <View style={{flexDirection: 'row',gap: 18}}>
+      <View style={{flex: 1.12}}>{look}</View><View style={[ui.stack,{flex: 1, justifyContent: 'space-between'}]}>{tuning}{action}</View></View>
+      : <>{look}{tuning}</> : ready && <Text style={ui.text}>Connect your phone and color WiZ bulb to the same Wi-Fi network.</Text>}
+      {!active && !!status.detail && <View style={ui.card}>
+        {status.restoration === 'unconfirmed' && <Text style={[ui.label,{color: colors.warn}]}>Check your bulb</Text>}
+        <Text accessibilityLiveRegion="polite" style={ui.text}>{status.detail}</Text></View>}
+      {!!notice && <Text accessibilityLiveRegion="polite" style={ui.note}>{notice}</Text>}
+    </>;
+    if (!wide || !showHome) footer = action;
+  } else if (page === 'looks') {
+    title = 'Choose a look';
+    content = <Picker group={group} onGroup={setGroup} selected={settings.look} open={preview}
+      columns={wide ? 4 : width / fontScale < 270 ? 1 : 2} focus={returnFocus as LookId}/>;
+  } else if (page === 'preview') {
+    title = lookName(candidate);
+    content = <Preview settings={settings} id={candidate} wide={wide}/>;
+    footer = <Action primary icon="check" title={candidate === 'none' ? 'Apply No look' : 'Apply ' + lookName(candidate)}
+      disabled={!canTune || saving} onPress={() => {void save({look: candidate}).then(() => home('looks')).catch(() => {});}}/>;
+  } else if (page === 'speed') {
+    title = 'Response speed';
+    content = <><Text style={ui.text}>Choose how quickly the bulb follows changes on screen.</Text>
+      <Stepper title="Response speed" min={1} step={1} value={settings.response} quiet={active} disabled={!canTune}
+        detail={`Gentle to fast · With ${lookName(settings.look)}: ${effective}%`} onChange={response => commit({response})}/></>;
+    footer = <Action primary title="Done" icon="check" onPress={() => home('speed')}/>;
+  } else if (page === 'bulb') {
+    title = 'Choose bulb';
+    content = <ChooseBulb host={settings.host} onBusy={setBusy} diagnostics={() => open('diagnostics')}
+      onUse={async host => {await save({host}); home('bulb');}}/>;
+  } else {
+    title = 'Capture diagnostics';
+    content = <><Text style={ui.text}>{notice || status.detail || 'Screen capture is idle.'}</Text>
+      <Action title={active || pending ? 'Stop screen capture' : 'Start screen capture'}
+        onPress={() => active || pending ? controls.stop() : void controls.start(false)}/></>;
+  }
+  return <View style={ui.root}><StatusBar barStyle="light-content"/>
+    <View style={ui.header}>{page !== 'home' ? <Tap label="Back" disabled={busy} onPress={back} style={ui.round}><Icon name="back"/></Tap>
+      : <Icon name="sun" tint="#e2cdaa"/>}<Text style={[ui.label,{flex: 1}]}>{header}</Text>
+      {page === 'home' && <Text accessibilityLiveRegion="polite" style={[ui.note,{color: colors.text,backgroundColor: '#323a34',padding: 7,borderRadius: 12}]}>{stateTitle}</Text>}</View>
+    <ScrollView key={page} style={{flex: 1}} contentContainerStyle={ui.body} keyboardShouldPersistTaps="handled">
+      <Text accessibilityRole="header" style={ui.title}>{title}</Text>{content}
+      {!!error && <Text accessibilityLiveRegion="polite" style={[ui.note,{color: colors.warn}]}>{error}</Text>}
+      {!ready && !!error && <Action title="Retry" onPress={() => void load()}/>}
+    </ScrollView>{!!footer && <View style={[ui.footer,wide && {width: '46%',alignSelf: 'flex-end'}]}>{footer}</View>}
+  </View>;
 }
-const styles = StyleSheet.create({
-  screen: {flexGrow: 1, justifyContent: 'center', padding: 28, gap: 16, backgroundColor: '#171717'},
-  title: {fontSize: 28, color: 'white', fontWeight: '600'},
-  text: {fontSize: 17, color: '#eee'},
-  input: {fontSize: 19, padding: 12, color: 'white', borderWidth: 1, borderColor: '#888', borderRadius: 8},
-});

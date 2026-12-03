@@ -36,6 +36,15 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
     init { context.addActivityEventListener(listener) }
     override fun getName() = "ScreenCapture"
 
+    @ReactMethod fun readSettings(promise: Promise) {
+        promise.resolve(context.getSharedPreferences("controls", Context.MODE_PRIVATE).getString("settings", null))
+    }
+
+    @ReactMethod fun saveSettings(settings: String, promise: Promise) {
+        context.getSharedPreferences("controls", Context.MODE_PRIVATE).edit().putString("settings", settings).apply()
+        promise.resolve(null)
+    }
+
     @ReactMethod fun start(host: String?, promise: Promise) {
         UiThreadUtil.runOnUiThread {
             val activity = context.currentActivity
@@ -66,11 +75,22 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
     @ReactMethod fun status(promise: Promise) {
         UiThreadUtil.runOnUiThread {
             val service = CaptureService.instance
+            val interrupted = if (service == null) context.getSharedPreferences("controls", Context.MODE_PRIVATE)
+                .getString("pendingRestore", null) else null
             promise.resolve(Arguments.createMap().apply {
                 putString("phase", service?.phase ?: if (CaptureService.launching) "starting" else "idle")
-                putString("detail", service?.detail() ?: if (CaptureService.launching) "Starting screen capture…" else CaptureService.lastDetail)
+                val detail = when {
+                    service != null -> service.detail()
+                    CaptureService.launching -> "Starting screen capture…"
+                    interrupted != null && CaptureService.lastRestoration != "unconfirmed" ->
+                        "Restoration was not confirmed for $interrupted. Check the bulb in the WiZ app."
+                    else -> CaptureService.lastDetail
+                }
+                putString("detail", detail)
                 putString("host", service?.host)
                 putInt("runId", service?.runId ?: 0)
+                putString("lastColor", service?.lastColor)
+                putString("restoration", if (interrupted != null) "unconfirmed" else if (service == null) CaptureService.lastRestoration else "none")
             })
         }
     }
@@ -93,15 +113,15 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
         }
     }
 
-    @ReactMethod fun updateSync(runId: Int, phase: String, detail: String) {
+    @ReactMethod fun updateSync(runId: Int, phase: String, detail: String, color: String?) {
         UiThreadUtil.runOnUiThread {
-            CaptureService.instance?.takeIf { it.runId == runId }?.updateSync(phase, detail)
+            CaptureService.instance?.takeIf { it.runId == runId }?.updateSync(phase, detail, color)
         }
     }
 
-    @ReactMethod fun finishSync(runId: Int, detail: String, promise: Promise) {
+    @ReactMethod fun finishSync(runId: Int, detail: String, restoration: String, promise: Promise) {
         UiThreadUtil.runOnUiThread {
-            CaptureService.instance?.takeIf { it.runId == runId }?.finish(detail)
+            CaptureService.instance?.takeIf { it.runId == runId }?.finish(detail, restoration)
             promise.resolve(null)
         }
     }

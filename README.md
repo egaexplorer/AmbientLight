@@ -410,4 +410,4 @@ The Android [standalone test APK](apps/android/README.md) can read, briefly chan
 
 Android can also discover WiZ bulbs over Wi-Fi. See the [Android runbook](apps/android/README.md#automatic-discovery) for the emulator launch command.
 
-The Android 1.5 test APK syncs one WiZ bulb at 10 FPS while another app is in the foreground. Stop restores the saved bulb state and verifies it by readback. See the [Android runbook](apps/android/README.md#live-sync).
+The standalone Android 1.6 test APK syncs one WiZ bulb at 10 FPS. Choose and verify a bulb, preview any of 15 film or game looks, and adjust brightness and response while another app is being shared. Stop restores the session’s original bulb state and checks it by readback. The app remembers your bulb, applied look and tuning. [Android runbook](apps/android/README.md#live-sync) · [Phone, tablet and future Android TV designs](docs/ANDROID_UI_UX.md#phone-tablet-and-future-android-tv)

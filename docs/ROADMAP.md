@@ -418,3 +418,5 @@ next to `WizLight`, so `SyncEngine` and `calibrate` don't change.
 Android milestone 4 passed on the emulator. The bundled APK held 10 FPS while another app was in the foreground, tracked through rotation, and restored the real bulb on Stop. [Measurements](ANDROID_TEST_PLAN.md)
 
 Android milestone 5 passed on the emulator. The app verifies restoration by readback, stops when the screen turns off, and reports when it cannot verify restoration. Milestone 6 is the phone controls redesign. [Lifecycle results](ANDROID_TEST_PLAN.md)
+
+Android milestone 6 adds the card Home, verified bulb selection, 15 manual presets, preview-before-apply and saved live tuning. Home and notification Stop restored the real bulb after preset changes on the API 37 emulator. The handset acceptance and future TV milestones remain open. [Device results](ANDROID_TEST_PLAN.md#milestone-6--phone-controls)
