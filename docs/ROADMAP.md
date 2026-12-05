@@ -160,6 +160,8 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
 - [ ] `desktopCapturer` spike: a hidden-window capturer and a benchmark against GDI (capture ms, FPS, CPU, memory,
       color difference on the same screens), run on the user's PC. Switch only if it wins
 
+- [ ] Adapt the existing Windows screens to the Android Home, picker, search, and Preview/Apply flow. Preserve immediate global look shortcuts. [Cross-platform UI plan](UI_REUSE_PLAN.md)
+
 **Android (`apps/android`)**
 
 The phone APK runs in parallel with the desktop MVP. Next is internal signing and handset acceptance in
@@ -181,7 +183,8 @@ Android TV follows phone acceptance. See the [landscape design study and remote 
 - [x] Change looks and the sync brightness limit during playback. [Milestone 6 results](ANDROID_TEST_PLAN.md#milestone-6--phone-controls)
 - [ ] Show screen average, dominant hue and output together in diagnostics.
 - [ ] Expose advanced calibration separately from everyday brightness and response.
-- [ ] Android TV support (see namanb-lab/wiz-sync); check which apps can be captured
+- [ ] Adopt Windows brightness scaling on Android and migrate saved phone settings once. [Brightness and migration](UI_REUSE_PLAN.md#brightness-and-android-migration)
+- [ ] Adapt the Android controls for TV after phone acceptance. Check remote navigation, couch-distance legibility, capture availability, and restoration on a physical TV. [Component reuse and acceptance](UI_REUSE_PLAN.md)
 
 **Electron, from the reference study**
 
@@ -201,6 +204,7 @@ Android TV follows phone acceptance. See the [landscape design study and remote 
       the returned suggestions as selectable results in the desktop app, following Android's title search.
       Selecting a suggestion searches that title in the same category. Keep the current look until a title is matched.
       Check keyboard selection, titles that differ by year, empty suggestions, and provider errors.
+      [Windows lookup and Apply](UI_REUSE_PLAN.md#windows-lookup-and-apply)
 
 ## Later ideas
 

@@ -7,6 +7,7 @@ The project began with the November 21, 2026 specification in the [Google Drive 
 | Find | Go to |
 | --- | --- |
 | Current priorities, open work, and backlog | [Roadmap](ROADMAP.md) |
+| Cross-platform UI design | [Component reuse, Android-style desktop flows, and shared brightness rules](UI_REUSE_PLAN.md) |
 | Quick start, commands, and configuration | [README](../README.md) |
 | Developer setup, working agreements, and moving to another PC | [Development guide](DEVELOPMENT.md) |
 | Shared design and measured WiZ behavior | [Architecture](ARCHITECTURE.md) and [WiZ protocol](WIZ_PROTOCOL.md) |
