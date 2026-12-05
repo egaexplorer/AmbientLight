@@ -19,14 +19,19 @@ Windows currently calls `setLook` from the desktop controller's `findTitle` meth
 
 ## Component reuse
 
+### Before creating a component
+
+1. **Search by purpose and behavior.** Check Android and Windows components and nearby screens for the same action, states, or interaction, including components with a different name. [Android controls](../apps/android/controlsUI.tsx) · [Look components](../apps/android/LookScreens.tsx) · [Desktop controls](../apps/desktop/src/renderer/src/components/ui.tsx)
+2. **Decide what can be shared before designing.** For phone and TV, first look for a shared React Native component. For Windows, check whether an existing HTML component can follow the same labels, states, and interaction rules. Share portable behavior when both platforms need the same rule. Keep layout, focus, accessibility APIs, and input handling in the platform that owns them.
+3. **Reuse, compose, or extend first.** Use the existing component directly when it fits. Compose existing controls for a new layout. Extend a component when the change fits its purpose and preserves its current callers. Give new components a focused API that takes the data, state, and action callbacks they need. Let the calling screen own its layout and navigation.
+4. **Create a component for a concrete gap.** Briefly record the closest existing component, the gap, and the screens or platforms that could use the new component. Add variants as callers need them. Let a tested remote interaction justify a TV-specific control.
+
 | Area | What to share | What the platform owns |
 | --- | --- | --- |
 | Home and bulb selection | Android's card hierarchy for look, bulbs, brightness, response, and Start or Stop. Use the same action names and status labels. | Keep the phone action reachable by thumb and TV actions reachable by D-pad. Preserve Windows multi-bulb selection, discovery, manual IP entry, and Blink via the existing controller. Apply a changed bulb list only after confirmation. |
 | Phone and TV controls | Reuse the React Native `Tap`, `Action`, `Stepper`, `Picker`, `Scene`, and `Preview` components. Give focus and applied selection distinct treatments so both remain visible on the same card. | The screen owns layout, initial focus and return focus. Use a predictable first target and keep the focused control in view on TV. Allow room for large text and couch-distance labels. Validate search and manual IP entry with the TV keyboard. |
 | Windows controls | Match the Android visual hierarchy, spacing between related controls, labels, selection states, and browse/preview/apply flow using Electron's existing HTML controls. | Support mouse click, Tab, Enter, and Escape. Keep keyboard shortcuts and fit the window by stacking cards as it narrows. During sync keep large surfaces neutral and mute decorative preview art, since the visible window can affect the captured colors. Keep the small live color swatch. |
 | Shared TypeScript | Reuse look definitions, title matching, AI tuning validation, and brightness calculations in the core. | Keep rendering, focus management, capture consent, settings storage, and IPC in their platform code. |
-
-Start with an existing component and its action callback. A desktop click and phone tap can invoke the same action. Put layout and input differences in the owning screen. Add a TV-specific control only when remote testing identifies an interaction the existing control cannot serve. This keeps platform flags from accumulating on every button. [Android controls](../apps/android/controlsUI.tsx) · [Look components](../apps/android/LookScreens.tsx) · [Desktop controls](../apps/desktop/src/renderer/src/components/ui.tsx)
 
 Use the Android phone and wide-tablet layouts as the starting reference for card composition. Keep the applied look and primary action visible at typical sizes. Expand the available space on TV for focus outlines and larger labels. When room is limited, reduce the number of columns before shrinking control labels. On Windows, use native HTML controls and visible keyboard focus. Give each control an accessible name, and announce progress or errors without moving focus. [Android layout study](ANDROID_UI_UX.md#phone-tablet-and-future-android-tv) · [Desktop design tokens](UI_DESIGN.md#tokens)
 

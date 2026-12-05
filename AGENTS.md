@@ -6,6 +6,8 @@ Targets: Windows PCs and Android only. Don't build, test or package for macOS, L
 
 - Start with `docs/PROJECT_GUIDE.md` for the documentation map. Use `docs/ROADMAP.md` for current priorities and
   backlog, and `docs/DEVELOPMENT.md` for setup, working agreements and moving to another PC.
+- Before designing a new UI component, search for similar components across Android and Windows and decide
+  what can be reused across phone, TV, and desktop. Follow the [component reuse rules](docs/UI_REUSE_PLAN.md#before-creating-a-component).
 - `packages/core` is platform-agnostic and shared with the future React Native app. Never import `node:*`
   there or use Node/DOM globals (`"types": []` enforces this). Put platform code in `apps/*` behind
   `UdpSocket` / `ScreenCapturer` / `ColorSink`.
