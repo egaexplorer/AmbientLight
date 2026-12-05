@@ -2,30 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { errorMessage } from "./errors.js";
 
-/** A free tier that takes the chat-completions format. */
-export interface AiProvider {
-  name: string;
-  /** The environment variable that holds its API key. */
-  key: string;
-  url: string;
-  model: string;
-}
-
-/** The first one whose key is set is used. */
-export const AI_PROVIDERS: readonly AiProvider[] = [
-  {
-    name: "Gemini",
-    key: "GEMINI_API_KEY",
-    url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    model: "gemini-3.5-flash-lite",
-  },
-  {
-    name: "Groq",
-    key: "GROQ_API_KEY",
-    url: "https://api.groq.com/openai/v1/chat/completions",
-    model: "openai/gpt-oss-20b",
-  },
-];
+import { AI_PROVIDERS } from "@ambientlight/core";
+export { AI_PROVIDERS, type AiProvider } from "@ambientlight/core";
 
 export interface AiRequest {
   system: string;

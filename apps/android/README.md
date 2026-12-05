@@ -50,3 +50,11 @@ Open **Choose bulb → Capture diagnostics → Start screen capture** to inspect
 Open the wide look card, choose **Film & series**, **Game** or **No look**, then preview a tile. Back discards the candidate. Apply saves it and updates the current session. Preview uses a bundled photo, illustrative swatches and the shared look’s cap, white temperature and response. Screen content stays private.
 
 The brightness stepper covers 10–100%. A 90% limit with Sci-fi tops out at 85%. The response slider and step buttons cover 1–100%. A fast or calm game look can change effective response. The first run uses 100% brightness, 70% response and No look. Preferences survive relaunch. A new Start always requests fresh screen-sharing consent.
+
+## Find a look by title
+
+In **Choose a look**, select **Find by title**, choose Film, Series or Game, enter the title and tap **Find look**. Films and games use English Wikipedia. Series use TVmaze. Add a year in parentheses to narrow a title. Select a suggestion explicitly or browse presets if the source has no usable match. Previously matched titles can be reopened offline.
+
+Preview shows the source, genres, recommended preset and effective light settings. **Tune with AI** opens provider options. Choose Gemini or Groq, enter your own API key and save it. **Tune with Gemini** or **Tune with Groq** sends the public title, genres, summary and base preset values. The provider returns bounded brightness, warmth and vividness adjustments and a short reason. A successful result can be reused offline. You can replace or remove the provider key here. The app encrypts it with an Android Keystore key. Screen pixels and bulb details stay on the device.
+
+Switch between **Use genre settings** and **Use AI adjustments** to compare the preview. Only **Apply** changes the running look. Back returns to the search result. Selecting a manual preset or **No look** clears the applied title and its adjustments. The phone brightness ceiling and the game's response speed still apply.

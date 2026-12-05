@@ -1,62 +1,35 @@
 # WiZ PC Screen-Sync Ambilight: Project Guide
 
-Copied from the Google Drive doc *WiZ PC Screen-Sync Ambilight Project Guide* (last edited 2026-11-21),
-so the original spec lives with the code. What's actually built is in `ROADMAP.md` and `ARCHITECTURE.md`.
+The project began with the November 21, 2026 specification in the [Google Drive project guide](https://docs.google.com/document/d/1AVwdOOdQ6PUobC9kXgn9DG5BKOUOg7ryXH_myRwNyEg/edit).
 
-## 1. Overview and architecture
+## Where to start
 
-A background loop runs at 5–15 frames per second (the WiZ bulb's processing limit):
+| Find | Go to |
+| --- | --- |
+| Current priorities, open work, and backlog | [Roadmap](ROADMAP.md) |
+| Quick start, commands, and configuration | [README](../README.md) |
+| Developer setup, working agreements, and moving to another PC | [Development guide](DEVELOPMENT.md) |
+| Shared design and measured WiZ behavior | [Architecture](ARCHITECTURE.md) and [WiZ protocol](WIZ_PROTOCOL.md) |
+| Windows screens, rehearsal, and implementation notes | [Desktop UI design](UI_DESIGN.md) and [desktop handoff](HANDOFF_DESKTOP.md) |
+| Android milestones, test evidence, and UI | [Development plan](ANDROID_DEVELOPMENT_PLAN.md#milestones), [test plan](ANDROID_TEST_PLAN.md), and [UI/UX guide](ANDROID_UI_UX.md) |
 
-- **Capture:** the PC app captures the active display (native OS or library screenshot tools).
-- **Process:** the frame is downscaled and its average RGB color is calculated.
-- **Transmit:** the app sends a JSON payload over **UDP port 38899** directly to the bulb's local IP.
-- **Display:** the bulb changes color right away, with no cloud servers involved.
+## Project files on Google Drive
 
-## 2. Hardware and network setup
+Use the `docs` subfolder of `Screen-Sync Ambilight` to find and save AmbientLight test builds and related
+documents. [Open the Drive folder](https://drive.google.com/drive/folders/1E_X1_BgglnN0eX0P6U3Xn6NFl_XIjNKB)
 
-- **Philips WiZ smart bulb**, set up on the local Wi-Fi with the official WiZ app.
-- **Static IP / DHCP reservation** for the bulb (recommended) so the app always targets the right address.
-- **Same subnet:** the PC and the bulb must be on the same local network.
+The milestone 6.1 test build is `im-bien-light-1.6.1.apk`. The Drive project guide also lists it under
+**Android test build**. [Download the Android 1.6.1 APK](https://drive.google.com/file/d/13DaS4McPt69zUbIZeDURhx_1tVTRh-YS/view?usp=drivesdk)
 
-## 3. WiZ local UDP protocol
-
-- Port: `38899`, transport: UDP
-- Sample payload:
-
-```json
-{ "method": "setPilot", "params": { "r": 255, "g": 0, "b": 0, "dimming": 100 } }
-```
-
-## 4. Tech stack: TypeScript on PC and Android
-
-- **Shared core (pure TypeScript):** WiZ UDP command formatting (`setPilot`, `getPilot` discovery), downscaling
-  and average color, brightness/gamma calibration, and frame-rate throttling (5–15 FPS).
-- **PC (Node.js, then Electron):** `node:dgram` for UDP; `screenshot-desktop` for the CLI prototype, then
-  Electron's `desktopCapturer` for the desktop GUI.
-- **Android (React Native + Kotlin native module):** reuses the shared core and UI, `react-native-udp` for UDP,
-  and a Kotlin `MediaProjection` foreground service that streams downscaled RGB values to TypeScript.
-
-## 5. Roadmap
-
-1. **Proof of concept:** TypeScript Node.js project; capture one frame with `screenshot-desktop`, average it,
-   and send one `setPilot` packet with `dgram`.
-2. **Continuous sync and throttling:** non-blocking loop (100–200 ms interval) with smoothing and a
-   minimum-change threshold so the bulb isn't overwhelmed.
-3. **Testing and calibration:** full-screen YouTube Ambilight test videos to tune color accuracy, minimum
-   dimming, and latency.
-4. **Desktop app and Android port:** Electron app with automatic discovery and a settings UI; React Native port
-   with a Kotlin `MediaProjection` service.
-
-## 6. Open-source references
+## Open-source references
 
 Licenses were checked on GitHub on 21 November 2026. Code under MIT or Apache-2.0 can be reused if its copyright
 and license notice is kept (Apache-2.0 also requires keeping any NOTICE file and marking changed files). GPL-3.0
 code must not be copied into this project unless the whole project is released under GPL-3.0. Repositories with no
 license are all rights reserved, so use them only as design references and write the code independently.
 
-All 16 repositories are cloned locally for study in `C:\AI_Sandbox\Project\AmbientLight-references\<owner>__<repo>`
-(outside this repository). What each one teaches, and how it applies to AmbientLight, is in
-[REFERENCE_NOTES.md](REFERENCE_NOTES.md).
+See [Reference study notes](REFERENCE_NOTES.md) for where to find or recreate the 16 local clones and what each
+one teaches.
 
 Screen-sync implementations:
 

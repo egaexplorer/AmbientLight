@@ -145,27 +145,30 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
             --brightness 100` on a white screen gave 6500 K at 64 %, as predicted; the user checked the app's slider
             on the real bulb the same day, and it works
       - [ ] Click through it once by hand before filming (the buttons, the window's close button), and answer the
-            firewall prompt Electron opens at its first start (it blocked nothing while unanswered)
+            firewall prompt Electron opens at its first start. [Rehearsal steps](HANDOFF_DESKTOP.md#real-bulb-demo-rehearsal)
       - [ ] Global keyboard shortcuts (merged into `main` on 2026-11-28): next/previous
             look, one key per look, No look, film/game set, sync on/off, brightness ±10, with a popup that doesn't
             take focus; keys in `shortcuts.json`, listed in a Shortcuts dialog. Unit tests pass, and the renderer was
             checked in the browser preview. **Not yet pressed in the running app**: the user's app was open, and
             only one copy may run. Next: press each key with another app focused, then minimized; check that the
             popup shows over a borderless game and the Home chips follow; close the window and check the app quits
-- [ ] **MVP by 2026-12-10, for the live demo on 2026-12-12:** setup wizard, Bulbs page with check report and power,
-      Tuning page that applies live, display picker, tray (close to tray, start with Windows; it also keeps the
-      keyboard shortcuts working with the window closed), Diagnostics, About with data credits, CLI `sync` on
-      `SyncSession`, NSIS installer
+- [ ] **MVP by 2026-12-10.** Setup wizard, Bulbs page with check report and power, Tuning page that applies live,
+      display picker, tray (close to tray, start with Windows; it also keeps the keyboard shortcuts working with
+      the window closed), Diagnostics, About with data credits, CLI `sync` on `SyncSession`, NSIS installer.
+      Freeze and rehearse on 2026-12-11 for the 2026-12-12 live demo.
+      [Desktop implementation notes](HANDOFF_DESKTOP.md#mvp-implementation-notes)
 - [ ] `desktopCapturer` spike: a hidden-window capturer and a benchmark against GDI (capture ms, FPS, CPU, memory,
       color difference on the same screens), run on the user's PC. Switch only if it wins
 
 **Android (`apps/android`)**
 
-The phone APK runs in parallel with the desktop MVP. Follow the [Android development plan](ANDROID_DEVELOPMENT_PLAN.md) and [Android test plan](ANDROID_TEST_PLAN.md). Milestone 6 includes one bulb, live tuning and manual film and game looks. Android TV is a planned target after phone acceptance. The [landscape design study and remote interaction notes](ANDROID_UI_UX.md#phone-tablet-and-future-android-tv) guide the future port.
+The phone APK runs in parallel with the desktop MVP. Next is internal signing and handset acceptance in
+[milestone 7](ANDROID_DEVELOPMENT_PLAN.md#milestones), with procedures and results in the [Android test plan](ANDROID_TEST_PLAN.md).
+Android TV follows phone acceptance. See the [landscape design study and remote interaction notes](ANDROID_UI_UX.md#phone-tablet-and-future-android-tv).
 
 - [x] Android workspace and smoke screen using the public `@ambientlight/core` package
 - [x] Verify the smoke screen on a physical phone
-- [ ] UDP through `react-native-udp` (implements the core's `UdpSocket`)
+- [x] UDP through `react-native-udp` (implements the core's `UdpSocket`)
 - [x] Kotlin native module: `MediaProjection` in a foreground service, with downscaled packed RGBA for TypeScript.
       Render the `VirtualDisplay` ~96 px wide so the GPU downscales, use `ImageReader` with 2 images and
       `acquireLatestImage()`, respect `rowStride`, register the projection callback before
@@ -173,11 +176,31 @@ The phone APK runs in parallel with the desktop MVP. Follow the [Android develop
 - [x] Background 10 FPS WiZ sync in the bundled APK, verified on the emulator with a real bulb
 - [ ] Compare 10 and 20 FPS sync on a physical Android phone with a real bulb; measure sustained frame rate,
       latency, heat and stalls before deciding whether to raise the Android default. [Test plan](ANDROID_TEST_PLAN.md#image-quality-and-performance)
+- [x] Android 6.1 adds title lookup, cached offline matches and optional tap-to-tune AI through Preview and apply. [Development and acceptance](ANDROID_DEVELOPMENT_PLAN.md#milestones) · [UI/UX principles for new features](ANDROID_UI_UX.md#android-uiux-principles)
+- [ ] Multiple bulbs with selection and verified restoration per bulb.
+- [x] Change looks and the sync brightness limit during playback. [Milestone 6 results](ANDROID_TEST_PLAN.md#milestone-6--phone-controls)
+- [ ] Show screen average, dominant hue and output together in diagnostics.
+- [ ] Expose advanced calibration separately from everyday brightness and response.
 - [ ] Android TV support (see namanb-lab/wiz-sync); check which apps can be captured
 
 **Electron, from the reference study**
 
 - [ ] Re-run discovery periodically (e.g. every 60 s) so bulbs that join later appear (SignalRGB plugin)
+
+### Backlog: bulb controls and title search
+
+- [ ] **Adjust bulb brightness before starting sync.** Support direct brightness control for selected, reachable
+      WiZ bulbs on Windows and Android, and carry the same behavior into the planned Android TV app. Label the
+      bulb's actual brightness separately from the saved sync brightness setting. Adjust brightness only, keeping
+      the bulb's power, color, white temperature, and active scene. Measure this on real bulbs in off, RGB, white,
+      and scene modes before coding. If a bulb has to wake to accept the change, offer an explicit power-on action.
+      Confirm the result by readback. Show which bulbs failed or could not confirm and require a fresh action to retry.
+      Prevent direct writes during sync startup and Stop restoration. The next Start should snapshot the adjusted
+      bulb state so Stop brings the room back to that brightness.
+- [ ] **Let Windows users choose a similar title.** When a film, series, or game search has no exact match, show
+      the returned suggestions as selectable results in the desktop app, following Android's title search.
+      Selecting a suggestion searches that title in the same category. Keep the current look until a title is matched.
+      Check keyboard selection, titles that differ by year, empty suggestions, and provider errors.
 
 ## Later ideas
 
@@ -414,9 +437,3 @@ next to `WizLight`, so `SyncEngine` and `calibrate` don't change.
 - [ ] Restore on exit: the light keeps the last DDP color, so restore it with OpenBeken's Tasmota-style HTTP
       commands (`/cm?cmnd=...`).
 - Bonus: the same sink also drives WLED strips.
-
-Android milestone 4 passed on the emulator. The bundled APK held 10 FPS while another app was in the foreground, tracked through rotation, and restored the real bulb on Stop. [Measurements](ANDROID_TEST_PLAN.md)
-
-Android milestone 5 passed on the emulator. The app verifies restoration by readback, stops when the screen turns off, and reports when it cannot verify restoration. Milestone 6 is the phone controls redesign. [Lifecycle results](ANDROID_TEST_PLAN.md)
-
-Android milestone 6 adds the card Home, verified bulb selection, 15 manual presets, preview-before-apply and saved live tuning. Home and notification Stop restored the real bulb after preset changes on the API 37 emulator. The handset acceptance and future TV milestones remain open. [Device results](ANDROID_TEST_PLAN.md#milestone-6--phone-controls)

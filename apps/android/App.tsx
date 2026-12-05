@@ -8,7 +8,10 @@ import {capture} from './screenCapture';
 import {defaults, optionsFor, readSettings, type Group, type LookId, type Settings} from './settings';
 import {updateRunning} from './syncTask';
 
-type Page = 'home' | 'bulb' | 'speed' | 'looks' | 'preview' | 'diagnostics';
+import {TitleSearch, TitleDetails, type SearchState} from './TitleScreens';
+import type {TitleMatch} from './titleLooks';
+
+type Page = 'search' | 'home' | 'bulb' | 'speed' | 'looks' | 'preview' | 'diagnostics';
 function QuickCard({title, icon, value, disabled, onPress, focus}: {
   title: string; icon: SymbolName; value: string; disabled?: boolean; onPress(): void; focus?: boolean;
 }) {
@@ -30,6 +33,8 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const writes = useRef<Promise<void>>(Promise.resolve());
   const [candidate, setCandidate] = useState<LookId>('none');
+  const [match, setMatch] = useState<TitleMatch>();
+  const [search, setSearch] = useState<SearchState>({kind: 'film', query: ''});
   const [group, setGroup] = useState<Group>('film');
   const [returnFocus, setReturnFocus] = useState('');
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -82,7 +87,9 @@ export default function App() {
   function back() {
     if (page === 'home') return false;
     if (busy) return true;
-    if (page === 'preview') {setReturnFocus(candidate); setPage('looks');}
+    if (page === 'preview' && match) {setReturnFocus('result'); setPage('search');}
+    else if (page === 'search') {setReturnFocus('search'); setPage('looks');}
+    else if (page === 'preview') {setReturnFocus(candidate); setPage('looks');}
     else if (page === 'diagnostics' && !active && !pending) open('bulb');
     else home(page);
     return true;
@@ -92,13 +99,13 @@ export default function App() {
     return () => handler.remove();
   });
   function picker() {setGroup(settings.look.startsWith('game:') ? 'game' : 'film'); open('looks');}
-  function preview(id: LookId) {setCandidate(id); open('preview');}
+  function preview(id: LookId, titleMatch?: TitleMatch) {setMatch(titleMatch); setCandidate(id); open('preview');}
   const commit = (changes: Partial<Settings>) => {void save(changes).catch(() => {});};
 
   const stateTitle = pending ? 'Waiting for sharing' : status.phase === 'starting' ? 'Starting sync…'
     : status.phase === 'stopping' ? 'Stopping sync…' : running ? 'Syncing' : settings.host ? 'Ready' : 'Setup';
   const header = page === 'home' ? 'I’m bien light' : page === 'preview' ? groupName(candidate)
-    : page === 'looks' ? 'Sync looks' : page === 'speed' ? 'Tuning' : page === 'bulb' ? 'Bulb setup' : 'Diagnostics';
+    : page === 'search' ? 'Title search' : page === 'looks' ? 'Sync looks' : page === 'speed' ? 'Tuning' : page === 'bulb' ? 'Bulb setup' : 'Diagnostics';
   let title = '';
   let content: ReactNode;
   let footer: ReactNode;
@@ -116,8 +123,8 @@ export default function App() {
       : <Action primary title="Choose bulb" icon="bulb" disabled={!ready} onPress={() => open('bulb')}/>;
     const action = <View style={ui.stack}>
       {hasBulb && !active && !pending && <Text style={ui.note}>Android will ask which screen or app to share.</Text>}{command}</View>;
-    const look = <Tap label={'Choose sync look, ' + lookName(settings.look)} onPress={picker} restoreFocus={returnFocus === 'looks'}
-      style={{overflow: 'hidden',borderRadius: 20}}><Scene look={settings.look} hero quiet={active} wide={wide}/></Tap>;
+    const look = <Tap label={'Choose sync look, ' + (settings.titleMatch?.info.title ?? lookName(settings.look))} onPress={picker} restoreFocus={returnFocus === 'looks'}
+      style={{overflow: 'hidden',borderRadius: 20}}><Scene look={settings.look} activeTitle={settings.titleMatch?.info.title} hero quiet={active} wide={wide}/></Tap>;
     const tuning = <View style={ui.stack}>
       <View style={{flexDirection: fontScale > 1.7 ? 'column' : 'row', gap: 8}}>
         <QuickCard title="WiZ bulb" icon="bulb" value={status.host || settings.host} disabled={active || pending} focus={returnFocus === 'bulb'} onPress={() => open('bulb')}/>
@@ -141,13 +148,22 @@ export default function App() {
     if (!wide || !showHome) footer = action;
   } else if (page === 'looks') {
     title = 'Choose a look';
-    content = <Picker group={group} onGroup={setGroup} selected={settings.look} open={preview}
-      columns={wide ? 4 : width / fontScale < 270 ? 1 : 2} focus={returnFocus as LookId}/>;
+    content = <><Tap label="Find by title" restoreFocus={returnFocus === 'search'} style={[ui.card, ui.row]}
+      onPress={() => {setSearch({kind: group === 'game' ? 'game' : 'film', query: ''}); open('search');}}>
+      <Icon name="compass"/><Text style={ui.label}>Find by title</Text></Tap><Picker group={group} onGroup={setGroup} selected={settings.look} open={preview}
+      columns={wide ? 4 : width / fontScale < 270 ? 1 : 2} focus={returnFocus as LookId}/></>;
+  } else if (page === 'search') {
+    title = 'Find by title';
+    content = <View style={wide ? {width: '66%', maxWidth: 900} : undefined}><TitleSearch state={search} change={setSearch} restore={returnFocus === 'result'} manual={back}
+      preview={found => preview(found.look, found)}/></View>;
   } else if (page === 'preview') {
     title = lookName(candidate);
-    content = <Preview settings={settings} id={candidate} wide={wide}/>;
+    const details = match && <TitleDetails match={match} tuning={match.tuning} wide={wide} onTuning={tuning => {
+      setMatch({...match, tuning});
+    }}/>;
+    content = <Preview settings={{...settings, titleMatch: match}} id={candidate} wide={wide} titleDetails={details}/>;
     footer = <Action primary icon="check" title={candidate === 'none' ? 'Apply No look' : 'Apply ' + lookName(candidate)}
-      disabled={!canTune || saving} onPress={() => {void save({look: candidate}).then(() => home('looks')).catch(() => {});}}/>;
+      disabled={!canTune || saving} onPress={() => {void save({look: candidate, titleMatch: match}).then(() => home('looks')).catch(() => {});}}/>;
   } else if (page === 'speed') {
     title = 'Response speed';
     content = <><Text style={ui.text}>Choose how quickly the bulb follows changes on screen.</Text>

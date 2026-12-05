@@ -2,6 +2,22 @@
 
 **Design target.** A person wants their room to follow whatever they watch on their phone. First use should get them from an unfamiliar bulb IP to a working light. On later visits, the main action should be one thumb tap away. During playback the notification provides the fastest way to stop.
 
+## Android UI/UX principles
+
+This guide is the design standard for new Android screens. Reuse the [shared controls and tokens](../apps/android/controlsUI.tsx) and [look components](../apps/android/LookScreens.tsx). Change the guide alongside an intentional change to a shared pattern.
+
+| Pattern | How a new feature should behave |
+| --- | --- |
+| Home | Lead with the applied look, group bulb and tuning controls, and keep one reachable setup, Start or Stop action. Give search and keyboard-heavy tasks their own screen. |
+| Actions | Use explicit verbs. Browsing, moving focus and previewing leave the light alone. Apply commits a look. Back discards the candidate and restores focus. Brightness and response adjustments apply live. |
+| Selection and focus | Mark the applied look with a checkmark and an accessible selected state. Mark focus with a contrasting outline. Provide a discrete alternative to dragging. |
+| Playback and privacy | Use bundled sample art for previews and quiet surfaces during sync. Show the last sent color in a small swatch and explain status or recovery in words. |
+| Layout and input | Let available width and text scale determine columns. Keep every action reachable with touch, TalkBack, keyboard or directional focus. Preserve the phone bottom action on short screens. |
+
+**Running app references, version 1.6.** Phone [Home](design/android-card-study/phone-home.png), [picker](design/android-card-study/phone-picker.png) and [preview](design/android-card-study/phone-preview.png). Tablet at 1920 × 1080 [Home](design/android-card-study/tablet-home.png), [picker](design/android-card-study/tablet-picker.png) and [preview](design/android-card-study/tablet-preview.png). The wireframes below record the design studies.
+
+**Feature review.** Identify the shared components and primary action. Verify Back and focus restoration, describe exactly when the bulb changes, and check phone and tablet layouts with large text and the keyboard open. Record observed results in the Android test plan.
+
 ## Phone, tablet and future Android TV
 
 The [approved phone study](design/android-card-study/AmbientLight-card-wireframe.png) defines Home, Choose a look and Preview and apply. Preserve the first-use and recovery paths from the [setup board](design/android-card-study/AmbientLight-setup-recovery.png). The room photograph is bundled sample art. The activity never displays a captured image.
@@ -11,6 +27,12 @@ In portrait, put the look card first, bulb and response cards alongside one anot
 The **1920 × 1080 landscape study** shows [Home](design/android-card-study/tablet-home.jpg), [Choose a look](design/android-card-study/tablet-looks.jpg) and [Preview](design/android-card-study/tablet-preview.jpg). When space permits, put controls alongside the look card, show four preset columns and place preview details beside the scene. Respond to available width and font scale. A checkmark means applied. A contrasting outer outline means keyboard or remote focus. Moving focus alone never changes the bulb.
 
 An Android TV version is planned after phone acceptance. Share look definitions, session behavior and navigation semantics. Preserve discrete tuning and explicit Apply. Verify directional navigation, Back, viewing-distance legibility, screen-sharing availability and restoration on a physical TV before marking TV supported. If captions need more room at couch distance, use fewer columns. Keep the phone’s thumb-reachable bottom action.
+
+## Title search and AI tuning
+
+**Find by title** sits in Choose a look beside the manual path. Opening search leaves the keyboard closed until the title field receives input. Use a Film, Series or Game selector and an explicit search action. Preserve the query and matched result on Back from Preview, and return focus to that result. Offer suggestions after a near match and a manual route after an offline miss.
+
+In Preview, show the matched title, genres, source and recommendation. Keep the sample scene beside the details on wide screens. AI is an explicit secondary action. Explain the provider payload before sending, show the reason and adjustments, and let the person compare with the genre settings. Apply commits whichever version is visible. An unavailable provider leaves the genre version usable.
 
 ## Setup and sync
 
@@ -52,8 +74,8 @@ Names, addresses and values above are illustrative. Use a known device name if a
 ## Tuning and visual design
 
 - **Brightness limit** shows the maximum bulb dimming percentage, from 10 to 100, initially 100. A cap of 80% lets dark scenes stay dim. **Response speed** maps 1–100% to the core smoothing coefficient 0.01–1.00, initially 70%. Moving toward **Fast** reaches the new color sooner. Apply each completed adjustment live, preserve other calibration fields and save the setting. This avoids restarting the engine for every slider pixel. [Calibration](../packages/core/src/color/calibration.ts) · [Sync options](../packages/core/src/sync/engine.ts)
-- **Palette.** Use the desktop's neutral background `#111214`, surface `#17181B`, primary text `#F2F2F4` and secondary text `#9A9DA5`. Pair ready green `#9FDCB4` and warning amber `#F2C48D` with status words. Use a high-contrast neutral primary button and reserve scene color for the swatch. [Desktop design tokens](../apps/desktop/src/renderer/src/styles.css)
-- **Layout.** Use Android system sans (Roboto by default), 24sp screen titles, 16sp body/actions and 14sp supporting text. Use 16dp side padding, 24dp between sections and at least 48dp touch targets. Place the primary action above the bottom system inset. Allow scrolling on short or landscape displays and when the keyboard opens.
+- **Palette.** Use charcoal background `#151719`, card surface `#27292c`, selected surface `#263238`, primary text `#f4f3ee`, muted text `#bec0c0`, cream primary actions `#e8e5dc`, amber warnings `#f2c48d` and focus outline `#88cce5`. Restrict preset accents to small identifiers and illustrative previews.
+- **Layout.** Use Android system sans with 32sp screen titles, 16sp body and action labels, and 14sp supporting text. Start with 16dp side padding, 20dp card corners and at least 48dp touch targets. Scroll short screens and allow fewer columns at large font sizes.
 - **Accessibility.** Read the current status and bulb before the controls. Give sliders labels, current values and accessibility increment/decrement actions. Announce session transitions once. Keep frame updates silent. Maintain text scaling, visible focus and adequate contrast in every state. Respect reduced motion and keep the swatch static when motion reduction is enabled.
 
 ## Design acceptance

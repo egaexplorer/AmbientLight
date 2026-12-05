@@ -22,6 +22,24 @@ To time capture on your machine, run `npm run sync -- -v` (each line shows `capt
 `package-lock.json` is committed, and CI installs with `npm ci`. Commit lockfile changes along with any
 dependency change.
 
+### Moving to another PC or session
+
+Run `git status --short --branch` before moving. A fresh clone contains the history available on the remote.
+Carry over local commits and uncommitted changes separately. Commit and push only when asked.
+
+| Files | Where to find them |
+| --- | --- |
+| CLI bulb addresses and calibration | `ambientlight.config.json` in the repo root. You can recreate it from `ambientlight.config.example.json`. |
+| AI credentials | `.env` next to the CLI or desktop config, if configured. Transfer it privately and keep it out of git. |
+| Desktop settings | `%APPDATA%\AmbientLight\ambientlight.config.json`. Optional. If absent, the first launch copies the CLI config when available. |
+| Cached titles and AI answers | `%LOCALAPPDATA%\AmbientLight\titles`. Optional. Copy it to reuse previous lookups offline. |
+| Hackathon write-up, video script, footage and editing tools | Private sibling folder `../AmbientLight-hackathon/`. Copy the folder separately and use its own runbook. |
+
+After setup, follow the [Windows quick start](../README.md#quick-start-windows-powershell) to rediscover bulbs
+if the network changed. For the reference repositories, see [local clones](REFERENCE_NOTES.md#local-clones).
+In a cloud session without access to the bulb or a Windows display, use the [fake bulb](#trying-it-without-a-bulb)
+and the automated checks.
+
 ## Dependency security
 
 Use `npm audit` and `npm audit signatures` from the repository root. Check installed versions as well as
@@ -167,9 +185,8 @@ npm run state                                          # did Stop restore the bu
   what the bulb reports. Add `--look horror` to `once` after `setLook({ set: "film", name: "horror" })` in the app
   (`--game-look shooter` after `setLook({ set: "game", name: "shooter" })`), and
   `--brightness` with the app's setting if it isn't 70 (the app keeps its own config in `%APPDATA%`).
-- **Before driving the bulb or showing test scenes, check that the user isn't using the app or the bulb.** Only one
-  copy of the app runs, so a second start quits at once; on 2026-11-23 a test run ran into the user's own test, turned
-  their bulb off and covered their screen.
+- Follow [Testing with a real bulb](#testing-with-a-real-bulb) before running these commands. Only one copy of the
+  app runs, so a second start quits at once.
 - The debugging port listens on 127.0.0.1 only; leave it off for normal use.
 
 ## How the workspace is wired
@@ -192,6 +209,9 @@ npm run state                                          # did Stop restore the bu
   Timers go through `platform/timers.ts`. The core's `"types": []` makes violations fail to compile.
 - Platform-specific code lives in `apps/*` behind the core's interfaces (`UdpSocket`, `ScreenCapturer`, `ColorSink`).
 - Line endings are LF (enforced by `.gitattributes` and `.editorconfig`).
+- Give commands with enough path context to run them from any folder. Explain trade-offs when asking the owner to
+  choose and cite the relevant terms before recommending an API.
+- Use English for code, project docs and commits. The private hackathon write-up is in Indonesian.
 - **Naming.** The product name users see is **I'm bien light** (window and sidebar, CLI help and messages, README).
   AmbientLight, its name until 2026-11-25, stays the project's code name: the repository, `@ambientlight/*`, the
   `ambientlight` CLI binary, `ambientlight.config.json`, `AMBIENTLIGHT_*` variables, the `%APPDATA%` and
@@ -208,6 +228,16 @@ npm run state                                          # did Stop restore the bu
 - The GDI capture helper needs a real screen, so tests cover only its byte-stream handling (`FrameAssembler`).
   After changing `packages/node/native/gdi-capture.cs` or `gdi-capture.ts`, check capture time and colors by hand with
   `sync -v`.
+
+### Testing with a real bulb
+
+- Check that the user isn't using the bulb, desktop app or screen before sending bulb commands or showing
+  full-screen test scenes. Recheck the bulb address if it changed networks.
+- Capture the starting state with `npm run state` before changing the bulb. Restore that state at the end and
+  confirm it by readback, including any cleanup after a failed test.
+- Measure bulb and WiZ app behavior before changing protocol or color mapping. Use saved readings as fixtures.
+  If the environment cannot reach the bulb, ask the user to run `npm run state` or `npm run once` on the PC and
+  share the output. Record the hardware, test method and observed results.
 
 ## Testing film and game looks
 
@@ -277,8 +307,8 @@ So nothing recolors the video after capture. To check another scene or player, r
 compare by eye on the same display, compare its average with the saved frame.
 
 A scene can still *feel* different from its pixels (the user reads this olive-gray as white with a little blue
-teal), possibly because eyes and cameras adapt to the bulb's light. Treat that as a wish for the mapping, not as
-a capture error.
+teal), possibly because eyes and cameras adapt to the bulb's light. For a mapping change, describe which other
+scenes it affects and offer an A/B comparison on the bulb.
 
 ## Trying it without a bulb
 
@@ -311,3 +341,5 @@ s.bind(38899, "127.0.0.1");
 | `Wikipedia is limiting requests` | Wait as long as it says, or use `--look`. Titles that worked before come from the cache. |
 | Low FPS in `sync -v` | Capture time is the limit. With `"capture": "gdi"` it is ~20–35 ms; `screenshot-desktop` takes ~370 ms per frame on Windows (it compiles its helper on every frame). |
 | `'screenCapture_1.3.3.bat' is not recognized` (screenshot-desktop) | The environment variable `NoDefaultCurrentDirectoryInExePath` is set (some agent and CI shells set it), so `cmd.exe` won't run the `.bat` that screenshot-desktop starts by bare name from its folder. Unset it for that command, or use the `"gdi"` capture, which starts its helper by full path. |
+
+For Android UI changes, use the [Android UI/UX principles and feature review](ANDROID_UI_UX.md#android-uiux-principles).

@@ -70,6 +70,6 @@ class BulbDiscovery(private val context: ReactApplicationContext) : ReactContext
 }
 
 class DiscoveryPackage : ReactPackage {
-    override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(BulbDiscovery(context), CaptureModule(context))
+    override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(BulbDiscovery(context), CaptureModule(context), TitleStore(context))
     override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
 }

@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import {Image, ImageBackground, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {calibrate, hsvToRgb, previewRgb, turnHue, type Rgb} from '@ambientlight/core';
 import {colors, Icon, room, Tap, Text, ui, type SymbolName} from './controlsUI';
@@ -28,13 +29,13 @@ export const groupName = (id: LookId) => id === 'none' ? 'Screen colors' : id.st
 const rgb = ({r,g,b}: Rgb) => `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
 const sample = [{r: 40,g: 61,b: 73}, {r: 78,g: 125,b: 133}, {r: 151,g: 171,b: 169}, {r: 215,g: 192,b: 151}];
 
-export function Scene({look, hero, quiet, wide}: {look: LookId; hero?: boolean; quiet?: boolean; wide?: boolean}) {
+export function Scene({look, activeTitle, hero, quiet, wide}: {look: LookId; activeTitle?: string; hero?: boolean; quiet?: boolean; wide?: boolean}) {
   const {height} = useWindowDimensions();
   const content = hero && <View style={s.caption}>
     <View style={ui.row}><Icon name={look.startsWith('game:') ? 'game' : look === 'none' ? 'clear' : 'film'} size={18}/>
-      <Text style={ui.label}>{groupName(look)}</Text></View>
+      <Text style={ui.label}>{activeTitle ? lookName(look) : groupName(look)}</Text></View>
     <View style={[ui.row, {justifyContent: 'space-between'}]}><View style={{flexShrink: 1}}>
-      <Text style={ui.title}>{lookName(look)}</Text><Text style={ui.note}>Change sync look</Text></View>
+      <Text style={ui.title}>{activeTitle ?? lookName(look)}</Text><Text style={ui.note}>Change sync look</Text></View>
       <View style={s.arrow}><Icon name="right" tint={colors.ink}/></View></View>
   </View>;
   if (quiet) return <View style={[s.scene, {minHeight: 120}]}>{content}</View>;
@@ -86,19 +87,22 @@ function HueRing({hue}: {hue: number}) {
     {Array.from({length: 36}, (_, i) => dot(i * 10))}{dot(hue, true)}</View>;
 }
 
-export function Preview({settings, id, wide}: {settings: Settings; id: LookId; wide: boolean}) {
+export function Preview({settings, id, wide, titleDetails}: {settings: Settings; id: LookId; wide: boolean; titleDetails?: ReactNode}) {
   const opts = optionsFor({...settings, look: id});
   const designed = optionsFor({...settings, look: id, brightness: 100});
   const effective = Math.round(opts.smoothing * 100);
   const lines = [
     ['Look brightness cap', designed.calibration.maxDimming + '%'],
+    ...(opts.calibration.maxDimming < designed.calibration.maxDimming
+      ? [['With your brightness limit', opts.calibration.maxDimming + '%']] : []),
     ['White temperature', Math.round(opts.calibration.whiteTemp).toLocaleString() + ' K'],
     ['Response', effective === settings.response ? `Your setting · ${effective}%` : `${effective}% with this look`],
   ];
   return <View style={[ui.stack, wide && s.gridRow]}>
+    {!wide && titleDetails}
     <View style={[ui.stack, wide && {flex: 1.12}]}><Scene look={id} wide={wide}/>
       <Text style={ui.note}>Sample scene · illustrative palette</Text></View>
-    <View style={[ui.stack, wide && {flex: 1}]}><View style={[ui.row, {justifyContent: 'space-between'}]}>
+    <View style={[ui.stack, wide && {flex: 1}]}>{wide && titleDetails}<View style={[ui.row, {justifyContent: 'space-between'}]}>
       <View style={ui.stack}><Text style={ui.label}>{catalog[id].caption}</Text><View style={ui.row}>
         {sample.map(c => {
           const toned = opts.hueTarget === undefined ? c : turnHue(c, opts.hueTarget);

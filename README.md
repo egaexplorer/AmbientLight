@@ -16,7 +16,7 @@ Capture screen  ->  Downscale + average color  ->  Calibrate + smooth  ->  UDP s
 
 **Status:** Phases 1–2 work end to end in the PC command-line app (capture, average, calibrate,
 smooth, throttle, send, restore on exit). Phase 3 (calibrating on real hardware) is in progress. Phase 4 includes
-the desktop MVP and an [Android debug app](apps/android/README.md) with a parallel [Android phone development plan](docs/ANDROID_DEVELOPMENT_PLAN.md). The [desktop app](#desktop-app-windows)'s demo flow is built and
+the desktop MVP and a [standalone Android test APK](apps/android/README.md) with a parallel [Android phone development plan](docs/ANDROID_DEVELOPMENT_PLAN.md). The [desktop app](#desktop-app-windows)'s demo flow is built and
 works with a real bulb (20 FPS, the same colors as the CLI, restore on stop and on quit). Film looks are built and tested on live APIs, real film frames and a fake bulb, not yet judged on a real bulb.
 Game looks reuse the film looks' colors; their lookup is tested on live Wikipedia, and the fast speed felt right on a real bulb.
 AI tuning of a look is built and tested with fakes and live summaries, not yet with a real AI answer.
@@ -382,9 +382,8 @@ npm run typecheck   # type-checks the tests
 npm run check       # all of the above
 ```
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for conventions and
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together.
-Protocol details are in [docs/WIZ_PROTOCOL.md](docs/WIZ_PROTOCOL.md).
+Start with the [project guide](docs/PROJECT_GUIDE.md#where-to-start) for the roadmap, developer setup,
+architecture, and platform docs.
 
 ## References
 
@@ -410,4 +409,4 @@ The Android [standalone test APK](apps/android/README.md) can read, briefly chan
 
 Android can also discover WiZ bulbs over Wi-Fi. See the [Android runbook](apps/android/README.md#automatic-discovery) for the emulator launch command.
 
-The standalone Android 1.6 test APK syncs one WiZ bulb at 10 FPS. Choose and verify a bulb, preview any of 15 film or game looks, and adjust brightness and response while another app is being shared. Stop restores the session’s original bulb state and checks it by readback. The app remembers your bulb, applied look and tuning. [Android runbook](apps/android/README.md#live-sync) · [Phone, tablet and future Android TV designs](docs/ANDROID_UI_UX.md#phone-tablet-and-future-android-tv)
+The standalone Android 1.6.1 test APK syncs one WiZ bulb at 10 FPS. Choose and verify a bulb, preview any of 15 film or game looks, and adjust brightness and response while another app is being shared. Stop restores the session’s original bulb state and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb, applied look and tuning. [Android runbook](apps/android/README.md#find-a-look-by-title) · [Android UI/UX principles](docs/ANDROID_UI_UX.md#android-uiux-principles)

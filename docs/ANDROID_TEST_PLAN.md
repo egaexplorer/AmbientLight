@@ -38,6 +38,23 @@ if ($LASTEXITCODE -ne 0) { throw 'Debug build failed' }
 adb -s $serial install -r apps/android/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Start the phone emulator from PowerShell
+
+For an interactive display in Android Studio, open **Running Devices**, click **+**, and select **Medium Phone API 37.0**. If the phone was started headless from PowerShell, stop that instance before launching it in Studio.
+
+On the development PC, Android Studio's SDK at `E:\Android_Studio\Android_SDK` contains the emulator and the API 37.0 Google Play system image. A shell may point `ANDROID_HOME` at the SDK under `%LOCALAPPDATA%`, which lacks those components and can trigger a download. Use the Android Studio SDK for this session.
+
+```powershell
+$env:ANDROID_HOME = 'E:\Android_Studio\Android_SDK'
+$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
+$adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
+& $adb devices -l
+Start-Process -FilePath (Join-Path $env:ANDROID_HOME 'emulator\emulator.exe') `
+    -ArgumentList @('-avd', 'Medium_Phone_API_37.0', '-no-window') -WindowStyle Hidden
+```
+
+Reuse the phone if it is already running. Once it appears in `adb devices -l`, check `& $adb -s emulator-5554 shell getprop sys.boot_completed`, substituting the serial shown by ADB. A value of `1` confirms Android has finished booting. Run from a shell that can write to the AVD directory in the Windows user profile.
+
 ## Prepare two test targets
 
 1. **Fake bulb for direct-IP transport.** Save the JavaScript example from the development guide as `$env:TEMP\fake-bulb.mjs`. For a phone, change its bind address from loopback to the PC's Wi-Fi IPv4 address. Run `node "$env:TEMP\fake-bulb.mjs"`, keep both devices on the same private LAN and allow inbound UDP 38899 on that interface. Enter the PC address on the phone. Expect a `getPilot` packet on the PC and a reply on the phone. With a standard Android Studio emulator, keep the example bound to loopback and use the emulator's host alias `10.0.2.2`. End the responder with Ctrl+C before real discovery. [Fake-bulb example](DEVELOPMENT.md#trying-it-without-a-bulb)
@@ -142,3 +159,18 @@ December 3, 2026. Branch `codex/android-milestone-6`, based on `bf19ec8`. Bundle
 The multi-look hardware run used the 1.6 candidate with SHA-256 `2E15E47122980326FF617EFE086CA437768C7D14BB38332DEAF96995F7C210E8`. Later revisions enlarged wide-screen controls and tied the swatch to successful local UDP sends. On the final APK, independent reads during cross-app capture showed Sci-fi at 85% and Horror at 45%. Home showed Last sent color. Stop restored 4000 K at 100%, and the room was returned to its original off state. Cold launch retained the real bulb, applied Sci-fi, 90% user ceiling and 70% response. The fixture was stopped and emulator display and accessibility settings were restored.
 
 The POCO F5 was deferred by the owner. Physical TV compatibility, remote acceptance, internal signing and the longer handset performance checks are still open.
+
+## Milestone 6.1 — Title-based looks
+
+The 1.6.1 APK (version code 8) was built on `codex/android-title-looks` with bundled JavaScript and the local test signing key. The APK SHA-256 is `58295070C27C7EA6AF188506D21C510160574ACC9598D1723FC51FC5C503B9B8`. Test device was the Android 17/API 37 emulator.
+
+| Check | Observed result |
+| --- | --- |
+| Same-signer upgrade from 1.6 | The release APK installed in place and retained the saved WiZ bulb, Sci-fi preset, 90% brightness ceiling and 70% response. |
+| Live title sources | Wikipedia returned Dune (2021 film) and Dune (1984 film) with Sci-fi, and DreadOut with Horror. TVmaze returned Wednesday (2022) with Comedy. |
+| Offline and stale results | After cold launch with emulator Wi-Fi and mobile data disabled, Wednesday opened its cached preview. An unseen title showed a connection message and kept Browse presets available. An isolated delayed film response left the newer Wednesday preview in place. |
+| AI | Emulator key entry, save, deliberate Groq rejection and removal worked. A separate emulator fixture showed a simulated Gemini adjustment, switched between genre and AI versions and applied the result. Automated cases covered both adapters, payload fields, cache keys, timeout and invalid output. A successful live AI response still needs a valid provider key. |
+| Layout and input | Captured search and preview on the 1080 × 2400 phone and 1920 × 1080 tablet. Verified keyboard dismissal and Back from preview. On the tablet, exercised directional input and checked that search controls remained reachable at 1.6× text scaling. TalkBack bound on the phone emulator for the picker smoke check. |
+| Real bulb | On the same running session, search and Back left Sci-fi applied. Apply changed the look to Wednesday and the service kept its original run ID. Stop restored power on, 4000 K and 100% by independent readback. The test returned the room to its original power-off state with the same remembered settings. |
+
+Windows `npm.cmd run check` passed 277 tests. The Android TypeScript check, Gradle `:app:testDebugUnitTest` and `:app:assembleRelease` passed. The physical POCO F5 run remains deferred. Evidence and the [bundled APK](../apps/android/android/app/build/title-looks/im-bien-light-1.6.1.apk) are local build artifacts. [Phone search](../apps/android/android/app/build/title-looks/phone-search.png) · [Tablet preview](../apps/android/android/app/build/title-looks/tablet-match.png) · [Simulated AI comparison](../apps/android/android/app/build/title-looks/phone-ai-comparison.png)

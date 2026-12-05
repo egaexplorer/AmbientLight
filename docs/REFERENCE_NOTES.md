@@ -1,6 +1,6 @@
 # Reference study notes
 
-What the 16 open-source references in [PROJECT_GUIDE.md](PROJECT_GUIDE.md#6-open-source-references) do, and
+What the 16 open-source references in [PROJECT_GUIDE.md](PROJECT_GUIDE.md#open-source-references) do, and
 what AmbientLight can learn from them. Each lesson names the AmbientLight module it would change. Planned work
 that came out of this study is tracked in [ROADMAP.md](ROADMAP.md).
 
@@ -9,7 +9,7 @@ that came out of this study is tracked in [ROADMAP.md](ROADMAP.md).
 The references are cloned (shallow, read-only) next to this repository, outside git:
 
 ```text
-C:\AI_Sandbox\Project\AmbientLight-references\<owner>__<repo>
+../AmbientLight-references/<owner>__<repo>
 ```
 
 Cloned on 2026-11-21. To recreate a clone, run this from `AmbientLight-references`:
