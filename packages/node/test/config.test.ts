@@ -51,13 +51,13 @@ describe("saveConfigFile", () => {
 });
 
 describe("syncOptionsFor", () => {
-  it("scales the look's top brightness with the brightness setting, 70 meaning as designed", () => {
+  it("scales the look's top brightness with 100 meaning as designed", () => {
     const top = (brightness: number, look?: FilmLook) =>
       syncOptionsFor({ ...DEFAULT_CONFIG, brightness }, look).calibration?.maxDimming;
-    assert.equal(top(70, FILM_LOOKS.horror), 45);
-    assert.ok(Math.abs((top(100, FILM_LOOKS.horror) ?? 0) - 64.2857) < 0.001);
-    assert.equal(top(70), 100);
-    assert.equal(top(35), 50);
+    assert.equal(top(100, FILM_LOOKS.horror), 45);
+    assert.equal(top(150, FILM_LOOKS.horror), 67.5);
+    assert.equal(top(150), 100);
+    assert.equal(top(50), 50);
   });
 
   it("lets a game look's pace move smoothing and scene cuts, and nothing else", () => {
@@ -69,15 +69,24 @@ describe("syncOptionsFor", () => {
     assert.equal(syncOptionsFor(DEFAULT_CONFIG, FILM_LOOKS.action).smoothing, DEFAULT_CONFIG.smoothing);
   });
 
-  it("saves a brightness only when it differs from 70", () => {
+  it("migrates unmarked brightness and round-trips explicit settings on the new scale", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ambientlight-brightness-"));
     try {
       const file = path.join(dir, "ambientlight.config.json");
+      const legacy = { bulbs: ["192.168.1.50"], brightness: 100 };
+      fs.writeFileSync(file, JSON.stringify(legacy));
+      const config = applyConfigFile(loadConfigFile(file));
+      assert.equal(config.brightness, 143);
+      assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), legacy);
+      saveConfigFile(file, config);
+      assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), { ...legacy, brightness: 143, brightnessScale: 100 });
+      assert.deepEqual(applyConfigFile(loadConfigFile(file)), config);
+      assert.equal(saveConfigFile(file, { ...config, brightness: 150 }).brightness, 150);
+      assert.equal(applyConfigFile(loadConfigFile(file)).brightness, 150);
       saveConfigFile(file, applyConfigFile({ brightness: 70 }));
       assert.equal("brightness" in JSON.parse(fs.readFileSync(file, "utf8")), false);
-      assert.equal(saveConfigFile(file, applyConfigFile({ brightness: 90 })).brightness, 90);
-      assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).brightness, 90);
-      assert.throws(() => saveConfigFile(file, { ...DEFAULT_CONFIG, brightness: 5 }), /between 10 and 100/);
+      assert.equal(applyConfigFile(loadConfigFile(file)).brightness, 100);
+      assert.throws(() => saveConfigFile(file, { ...DEFAULT_CONFIG, brightness: 5 }), /between 10 and 150/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

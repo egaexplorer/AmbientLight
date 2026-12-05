@@ -81,7 +81,7 @@ export async function runSync({runId, host, settings}: {runId: number; host: str
           return state;
         }
       }(host, socket);
-      session = new SyncSession({capturer, lights: [light], sync: optionsFor(readSettings(settings))}, {
+      session = new SyncSession({capturer, lights: [light], sync: optionsFor(readSettings(settings).settings)}, {
         onState(state) {
           if (state === 'running') capture.updateSync(runId, state, `Syncing ${host} · Waiting for first update…`, null);
         },

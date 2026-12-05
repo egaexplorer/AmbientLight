@@ -11,6 +11,8 @@
   "sceneCut": 40,
   "keepAliveMs": 2000,
   "restoreOnExit": true,
+  "brightnessScale": 100,
+  "brightness": 100,
   "weatherArea": null,
   "calibration": {
     "saturationBoost": 1.3,

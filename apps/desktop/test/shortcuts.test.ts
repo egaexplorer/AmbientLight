@@ -27,7 +27,7 @@ function fakeApp(state: Partial<AppState> = {}) {
     look: null,
     error: null,
     notRestored: [],
-    brightness: 70,
+    brightness: 100,
     brightnessCap: 100,
     ...state,
   };
@@ -103,12 +103,13 @@ describe("stepping through looks", () => {
 });
 
 describe("stepping the brightness", () => {
-  it("moves to the next multiple of 10, within 10–100", () => {
+  it("moves to the next multiple of 10, within 10–150", () => {
     assert.equal(stepBrightness(70, 1), 80);
     assert.equal(stepBrightness(70, -1), 60);
     assert.equal(stepBrightness(73, 1), 80);
     assert.equal(stepBrightness(73, -1), 70);
-    assert.equal(stepBrightness(100, 1), 100);
+    assert.equal(stepBrightness(100, 1), 110);
+    assert.equal(stepBrightness(150, 1), 150);
     assert.equal(stepBrightness(10, -1), 10);
     assert.equal(stepBrightness(14, -1), 10);
   });
@@ -177,14 +178,14 @@ describe("shortcut actions", () => {
   });
 
   it("steps the brightness, and doesn't restart the sync at the limit", async () => {
-    const app = fakeApp({ brightness: 90 });
+    const app = fakeApp({ brightness: 140 });
     await app.actions.run("brighter");
     await app.actions.run("brighter");
-    assert.equal(app.state().brightness, 100);
+    assert.equal(app.state().brightness, 150);
     assert.deepEqual(app.calls, ["setBrightness"]);
-    assert.deepEqual(app.toasts.at(-1), { kind: "brightness", value: 100, cap: 100 });
+    assert.deepEqual(app.toasts.at(-1), { kind: "brightness", value: 150, cap: 100 });
     await app.actions.run("dimmer");
-    assert.equal(app.state().brightness, 90);
+    assert.equal(app.state().brightness, 140);
   });
 
   it("drops a press while the previous one is still running", async () => {

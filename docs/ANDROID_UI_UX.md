@@ -22,9 +22,9 @@ This guide is the design standard for new Android screens. Reuse the [shared con
 
 The [approved phone study](design/android-card-study/AmbientLight-card-wireframe.png) defines Home, Choose a look and Preview and apply. Preserve the first-use and recovery paths from the [setup board](design/android-card-study/AmbientLight-setup-recovery.png). The room photograph is bundled sample art. The activity never displays a captured image.
 
-In portrait, put the look card first, bulb and response cards alongside one another, then the brightness stepper and a bottom Start or Stop action. The picker has Film & series and Game segments, two columns and No look. Opening a tile stages a candidate. Back discards it and returns focus to its tile. Apply returns Home and can change a running session.
+In portrait, put the look card first, bulb and response cards alongside one another, then the brightness slider with step buttons and a bottom Start or Stop action. The picker has Film & series and Game segments, two columns and No look. Opening a tile stages a candidate. Back discards it and returns focus to its tile. Apply returns Home and can change a running session.
 
-**Illustrative room lighting** shows a bundled photograph for each preset, with the lamp and its light on the floor, ceiling and walls rendered together. **No look** uses the original photograph. With the default brightness and genre settings, the preview uses the photo as rendered. Subtle overlays show changes to the bulb peak and white temperature. The swatches show color and vividness, and the detail rows show the estimated bulb peak, white temperature and response.
+**Illustrative room lighting** shows a bundled photograph for each preset, with the lamp and its light on the floor, ceiling and walls rendered together. **No look** uses the original photograph. At 100% brightness with the preset’s genre settings, the preview uses the photo as rendered. Subtle overlays show changes to the bulb peak and white temperature. The swatches show color and vividness, and the detail rows show the estimated bulb peak, white temperature and response.
 
 The **1920 × 1080 landscape study** shows [Home](design/android-card-study/tablet-home.jpg), [Choose a look](design/android-card-study/tablet-looks.jpg) and [Preview](design/android-card-study/tablet-preview.jpg). When space permits, put controls alongside the look card, show four preset columns and place preview details beside the scene. Respond to available width and font scale. A checkmark means applied. A contrasting outer outline means keyboard or remote focus. Moving focus alone never changes the bulb.
 
@@ -49,8 +49,8 @@ Home · running                      Choose bulb · search complete
 │ Living room · 192.168.1.42   │    │ Living room                  │
 │ ▪ Last sent color            │    │ 192.168.1.42                 │
 │                              │    │ [ Test and use this bulb ]   │
-│ Brightness limit       80%   │    │ Test briefly changes color.  │
-│ ━━━━━━━━━━━●━━━              │    │                              │
+│ Brightness             80%  │    │ Test briefly changes color.  │
+│ [ − ]                 [ + ] │    │                              │
 │ Response speed         70%   │    │ [ Search again ]             │
 │ Gentle ━━━━━━━●━━━━ Fast     │    │                              │
 │                              │    │ Enter IP address             │
@@ -75,7 +75,7 @@ Names, addresses and values above are illustrative. Use a known device name if a
 
 ## Tuning and visual design
 
-- **Brightness limit** shows the maximum bulb dimming percentage, from 10 to 100, initially 100. A cap of 80% lets dark scenes stay dim. **Response speed** maps 1–100% to the core smoothing coefficient 0.01–1.00, initially 70%. Moving toward **Fast** reaches the new color sooner. Apply each completed adjustment live, preserve other calibration fields and save the setting. This avoids restarting the engine for every slider pixel. [Calibration](../packages/core/src/color/calibration.ts) · [Sync options](../packages/core/src/sync/engine.ts)
+- **Brightness setting** scales the applied look across 10–150%, with 100% showing the look as designed. Home shows the slider value and the estimated peak bulb brightness separately. Preview labels the bulb peak with the setting it uses. **Response speed** maps 1–100% to the core smoothing coefficient 0.01–1.00, initially 70%. Both controls support dragging and discrete step buttons. Apply and save each completed adjustment. [Brightness scaling](../packages/core/src/color/looks.ts) · [Sync options](../packages/core/src/sync/engine.ts)
 - **Palette.** Use charcoal background `#151719`, card surface `#27292c`, selected surface `#263238`, primary text `#f4f3ee`, muted text `#bec0c0`, cream primary actions `#e8e5dc`, amber warnings `#f2c48d` and focus outline `#88cce5`. Restrict preset accents to small identifiers and illustrative previews.
 - **Layout.** Use Android system sans with 32sp screen titles, 16sp body and action labels, and 14sp supporting text. Start with 16dp side padding, 20dp card corners and at least 48dp touch targets. Scroll short screens and allow fewer columns at large font sizes.
 - **Accessibility.** Read the current status and bulb before the controls. Give sliders labels, current values and accessibility increment/decrement actions. Announce session transitions once. Keep frame updates silent. Maintain text scaling, visible focus and adequate contrast in every state. Respect reduced motion and keep the swatch static when motion reduction is enabled.

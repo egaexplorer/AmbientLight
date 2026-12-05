@@ -140,7 +140,7 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
             with no look and with Horror (8 of 8 exact); the bulb restored on Stop (off → off, blue 30 % → blue 30 %)
             and on closing the window; no error text. "Pengabdi Setan" finds the Horror look. Fixed: the shown
             capture time read about 9 ms high (now the mean of the frames since the last view)
-      - [x] Brightness slider on Home (2026-11-23): 70 % = the look as designed, linear around it, up to the bulb's
+      - [x] Brightness slider on Home (2026-11-23, original scale): 70 % = the look as designed, linear around it, up to the bulb's
             100 %; config `brightness`, CLI `--brightness`, live while syncing. On the real bulb, `once --look horror
             --brightness 100` on a white screen gave 6500 K at 64 %, as predicted; the user checked the app's slider
             on the real bulb the same day, and it works
@@ -180,10 +180,11 @@ Android TV follows phone acceptance. See the [landscape design study and remote 
       latency, heat and stalls before deciding whether to raise the Android default. [Test plan](ANDROID_TEST_PLAN.md#image-quality-and-performance)
 - [x] Android 6.1 adds title lookup, cached offline matches and optional tap-to-tune AI through Preview and apply. [Development and acceptance](ANDROID_DEVELOPMENT_PLAN.md#milestones) · [UI/UX principles for new features](ANDROID_UI_UX.md#android-uiux-principles)
 - [ ] Multiple bulbs with selection and verified restoration per bulb.
-- [x] Change looks and the sync brightness limit during playback. [Milestone 6 results](ANDROID_TEST_PLAN.md#milestone-6--phone-controls)
+- [x] Change looks and sync brightness during playback. [Milestone 6 results](ANDROID_TEST_PLAN.md#milestone-6--phone-controls)
 - [ ] Show screen average, dominant hue and output together in diagnostics.
 - [ ] Expose advanced calibration separately from everyday brightness and response.
-- [ ] Adopt Windows brightness scaling on Android and migrate saved phone settings once. [Brightness and migration](UI_REUSE_PLAN.md#brightness-and-android-migration)
+- [x] Adopt Windows brightness scaling on Android and migrate saved phone settings once in APK 1.6.2. [Brightness and migration](UI_REUSE_PLAN.md#brightness-and-android-migration)
+- [x] Use 100% as the intended brightness on Android 1.6.3, Windows, and CLI. Extend both app sliders to 150% and show the setting separately from peak bulb brightness. [Test record](ANDROID_TEST_PLAN.md#100-brightness-baseline--163)
 - [ ] Adapt the Android controls for TV after phone acceptance. Check remote navigation, couch-distance legibility, capture availability, and restoration on a physical TV. [Component reuse and acceptance](UI_REUSE_PLAN.md)
 
 **Electron, from the reference study**

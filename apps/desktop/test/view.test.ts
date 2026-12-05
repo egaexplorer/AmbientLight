@@ -77,10 +77,10 @@ describe("IPC input checks", () => {
     assert.throws(() => checkBulbList(Array.from({ length: 17 }, (_, i) => `10.0.0.${i}`)), /16/);
   });
 
-  it("accepts a whole brightness from 10 to 100 only", () => {
+  it("accepts a whole brightness from 10 to 150 only", () => {
     assert.equal(checkBrightness(10), 10);
-    assert.equal(checkBrightness(100), 100);
-    for (const bad of [9, 101, 50.5, "70", null]) assert.throws(() => checkBrightness(bad), UserError);
+    assert.equal(checkBrightness(150), 150);
+    for (const bad of [9, 151, 50.5, "70", null]) assert.throws(() => checkBrightness(bad), UserError);
   });
 
   it("accepts known looks and title kinds only", () => {
@@ -101,7 +101,7 @@ describe("IPC input checks", () => {
 
 describe("renderer text", () => {
   it("shows the brightness setting with the top brightness it gives", () => {
-    assert.equal(brightnessText(100, 64), "100 % · bulb up to 64 %");
+    assert.equal(brightnessText(150, 83), "Setting 150%. Bright scenes can reach 83% bulb brightness.");
   });
 
   it("writes a bulb's MAC in pairs", () => {
@@ -154,7 +154,9 @@ describe("renderer text", () => {
     assert.deepEqual(toastText({ kind: "look", look: null, set: "game" }), { title: "No look", detail: "Plain screen sync · keys pick game looks" });
     assert.equal(toastText({ kind: "set", set: "game" }).title, "Game looks");
     assert.deepEqual(toastText({ kind: "sync", on: false }), { title: "Sync off" });
-    assert.deepEqual(toastText({ kind: "brightness", value: 80, cap: 51 }), { title: "Brightness", detail: "80 % · bulb up to 51 %" });
+    assert.deepEqual(toastText({ kind: "brightness", value: 150, cap: 83 }), {
+      title: "Brightness", detail: "Setting 150%. Bright scenes can reach 83% bulb brightness.",
+    });
     assert.equal(toastText({ kind: "error", message: "Add a bulb first." }).detail, "Add a bulb first.");
     assert.equal(shortcutLabel("look1"), "Look 1: Horror · game: Horror");
     assert.equal(shortcutLabel("look8"), "Look 8: Drama · game: none");

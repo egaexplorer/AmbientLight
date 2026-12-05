@@ -37,31 +37,31 @@ Use the Android phone and wide-tablet layouts as the starting reference for card
 
 ## Brightness and Android migration
 
-Label the control **Brightness** and use the Windows range of 10–100%. A setting of 70% reproduces the look as designed. Resolve the selected look and any title tuning, apply it to calibration, then use the existing Windows scaling factor of setting divided by 70. Reuse the same result for the preview's displayed maximum and for live sync. The calculation respects the calibrated minimum and the bulb maximum. Keep direct bulb brightness before sync as a separate action. [Shared scaling function](../packages/core/src/color/looks.ts) · [Windows settings](../packages/node/src/config.ts)
+Label the control **Brightness setting** and use 10–150% on Android, Windows and the CLI. A setting of 100% reproduces the look as designed. Resolve the selected look and any title tuning, then scale calibration by the setting divided by 100. Show the estimated peak bulb brightness separately from the setting. Preview and live sync use the same calibration, including the bulb's 100% ceiling. Keep direct bulb brightness before sync as a separate action. [Shared scaling function](../packages/core/src/color/looks.ts) · [Windows settings](../packages/node/src/config.ts)
 
 Show **Response speed** on Windows with the same gentle-to-fast scale as Android. Map the 1–100 control to the existing Windows smoothing setting by dividing by 100, and show the effective response when a game preset adjusts it. Feed changes through the existing session update path. Capture frame rate is configured independently. [Android controls](../apps/android/App.tsx) · [Windows settings mapping](../packages/node/src/config.ts)
 
 For the standard Horror look, its designed maximum is 45%. These are peak outputs for a bright frame.
 
-| User setting | Current Android ceiling | Planned Windows rule on all platforms |
-| --- | ---: | ---: |
-| 35% | 35% | about 23% |
-| 70% | 45% | 45% |
-| 100% | 45% | about 64% |
+| Brightness setting | Peak bulb brightness |
+| --- | ---: |
+| 50% | about 23% |
+| 100% | 45% |
+| 150% | about 68% |
 
 ### Migrate saved Android settings once
 
-1. For a new installation or missing or invalid saved brightness, use 70%. For a legacy record with the old default of 100%, convert to 70%. Read a record already on the new settings version as-is.
-2. For a legacy ceiling from 10% to 99%, resolve the saved applied look, including valid title tuning or No look. Compute the old effective maximum as the lesser of the saved ceiling and the calibrated preset maximum. Evaluate the Windows rule for integer settings from 10 to 100. Pick the value with the smallest difference from the old maximum. On a tie, pick the value closest to 70%.
-3. Persist the converted value and the settings version in one write through the existing Android settings path. Keep the selected bulb, look, title tuning, and response. Feed the same converted settings to the preview and service. If saving fails, use the existing settings error path and retry the migration on the next successful load.
+1. For a new installation or missing or invalid brightness, use 100%. For version 1 records from APK 1.6.2, multiply the old value by 100/70 and round to the nearest integer. Old 70% becomes 100%, and old 100% becomes 143%.
+2. For unversioned records through APK 1.6.1, convert the old 100% default to 100%. For a custom ceiling, match the peak of the saved look, including valid title tuning or No look. Pick the nearest peak within the new range. On a tie, prefer the setting closest to 100%.
+3. Persist the setting and version 2 together through the existing Android settings path. Keep the selected bulb, look, title tuning, and response. Load version 2 values directly into preview and the sync service.
 
-This preserves the starting look's peak as closely as the new scale allows. Explain the change to users with custom settings, since switching presets may give a different peak under the shared rule. Windows already uses the target behavior. [Current Android settings](../apps/android/settings.ts) · [Android settings storage](../apps/android/android/app/src/main/java/com/ambientlight/CaptureModule.kt)
+Windows applies the same multiplier conversion to older config files without a `brightnessScale` field. The next desktop save records `brightnessScale: 100` with a non-default setting. Update explicit values in CLI scripts to the new scale. [Android settings](../apps/android/settings.ts) · [Windows config](../packages/node/src/config.ts)
 
 ## Implementation order and acceptance
 
 | Milestone | Work | Acceptance |
 | --- | --- | --- |
-| 1. Align Android brightness | Reuse the scaling function and migrate saved settings. | Test the Horror examples, No look, a tuned title, a custom low ceiling, and a missing setting. Read the same migrated settings on two launches. For the same frame, look, brightness, and base calibration, Windows and Android produce the same dimming result. |
+| 1. Align brightness | Android 1.6.3, Windows and the CLI use 100% as the intended brightness. | Automated tests cover Android and Windows calibration parity, AI tuning, both Android upgrade paths, Windows config migration, and range validation. [Android test record](ANDROID_TEST_PLAN.md) |
 | 2. Separate Windows lookup from Apply | Update the controller, Electron contract, and preview state. | Search or cancel during active sync and confirm the applied look and session stay the same. Apply a manual, genre, or AI-tuned look and check that it updates the current session. Verify late responses, input validation, provider failure, and the CLI's existing lookup behavior. |
 | 3. Adapt the Windows screens | Reuse the desktop primitives for Android-style Home, bulb selection, picker, search, and Preview/Apply. | Walk through the flow with mouse and keyboard at narrow and wide window sizes. Verify focus restoration, shortcut Apply while minimized and while preview is open, multi-bulb selection, and original bulb state restored on Stop. Check active sync with the window visible for color feedback from the UI. |
 | 4. Adapt Android TV after phone acceptance | Reuse the Android screens first, then adjust layout and focus where remote testing shows a gap. | Use only a remote on a physical TV. Verify initial focus, movement through scrolling lists, selection separate from focus, Back from keyboard and Preview, readable labels at couch distance, reachable Stop, capture availability, and restoration. Rerun the same main journey on the phone with touch. Record tablet and physical TV results separately. |

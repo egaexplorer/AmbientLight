@@ -1,6 +1,8 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import {it} from 'node:test';
+import {GAME_LOOKS, tuneLook} from '@ambientlight/core';
+import {DEFAULT_CONFIG, syncOptionsFor} from '@ambientlight/node';
 import {AI_PROVIDERS, findLook, readMatch, tuneTitle, type TitleStore} from '../titleLooks.js';
 import {defaults, optionsFor, readSettings} from '../settings.js';
 
@@ -45,7 +47,7 @@ it('requires selection for similar titles, distinguishes unknown genre, rate lim
   await assert.rejects(findLook('series', 'Wednesday', store, response({})), /unreadable/);
 });
 
-it('sends only public title data after a tuning request, validates answers, caches per provider and preserves Android limits', async () => {
+it('sends only public title data after a tuning request, validates answers and caches per provider', async () => {
   const store = storage();
   const match = await findLook('game', 'DreadOut', store, response(game));
   for (const provider of AI_PROVIDERS) {
@@ -62,11 +64,20 @@ it('sends only public title data after a tuning request, validates answers, cach
       return response({choices:[{message:{content:JSON.stringify({reason:'The isolated setting is stark.',brightness:'brighter',warmth:'cooler',vividness:'same'})}}]})(url);
     });
     assert.deepEqual(await tuneTitle(match,provider,store,offline),tuning);
-    const applied = {...defaults, brightness: 30, look: match.look, titleMatch: {...match,tuning}};
-    assert.deepEqual(readSettings(JSON.stringify(applied)),applied);
-    assert.equal(optionsFor(applied).calibration.maxDimming,30);
+    const legacy = {brightness: 30, look: match.look, titleMatch: {...match,tuning}};
+    const migrated = readSettings(JSON.stringify(legacy));
+    assert.deepEqual(migrated, {settings: {...defaults, ...legacy, brightness: 55}, needsMigration: true});
+    const applied = migrated.settings;
+    assert.deepEqual(readSettings(JSON.stringify(applied)), {settings: applied, needsMigration: false});
+    assert.equal(Math.round(optionsFor(applied).calibration.maxDimming), 30);
+    for (const brightness of [50, 100, 150]) {
+      const android = optionsFor({...applied, brightness}).calibration;
+      const windows = syncOptionsFor({...DEFAULT_CONFIG, brightness}, tuneLook(GAME_LOOKS.horror, tuning));
+      assert.deepEqual(android, windows.calibration);
+    }
+    assert.equal(Math.round(optionsFor({...applied, brightness: 150}).calibration.maxDimming), 83);
     assert.equal(optionsFor(applied).smoothing,optionsFor({...defaults,look: match.look}).smoothing);
-    assert.equal(readSettings(JSON.stringify({...applied,look:'none'})).titleMatch,undefined);
+    assert.equal(readSettings(JSON.stringify({...applied,look:'none'})).settings.titleMatch,undefined);
     assert.equal(JSON.stringify(applied).includes('test-only'),false);
   }
 });

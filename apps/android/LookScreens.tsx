@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 import {Image, ImageBackground, StyleSheet, useWindowDimensions, View, type ImageSourcePropType} from 'react-native';
-import {hsvToRgb, type Rgb} from '@ambientlight/core';
+import {DESIGN_BRIGHTNESS, hsvToRgb, type Rgb} from '@ambientlight/core';
 import {colors, Icon, room, Tap, Text, ui, type SymbolName} from './controlsUI';
 import {roomOverlays, sampleColor} from './lookPreview';
 import {defaults, optionsFor, type Group, type LookId, type Settings} from './settings';
@@ -93,13 +93,13 @@ function HueRing({hue}: {hue: number}) {
 
 export function Preview({settings, id, wide, titleDetails}: {settings: Settings; id: LookId; wide: boolean; titleDetails?: ReactNode}) {
   const opts = optionsFor({...settings, look: id});
-  const designed = optionsFor({...settings, look: id, brightness: defaults.brightness});
+  const designed = optionsFor({...settings, look: id, brightness: DESIGN_BRIGHTNESS});
   const overlays = roomOverlays(opts.calibration, optionsFor({...defaults, look: id}).calibration);
   const effective = Math.round(opts.smoothing * 100);
   const lines = [
-    ['Look brightness cap', designed.calibration.maxDimming + '%'],
-    ...(opts.calibration.maxDimming < designed.calibration.maxDimming
-      ? [['With your brightness limit', opts.calibration.maxDimming + '%']] : []),
+    ['Bulb peak at 100% setting', Math.round(designed.calibration.maxDimming) + '%'],
+    ...(settings.brightness !== DESIGN_BRIGHTNESS
+      ? [[`Bulb peak at ${settings.brightness}% setting`, Math.round(opts.calibration.maxDimming) + '%']] : []),
     ['White temperature', Math.round(opts.calibration.whiteTemp).toLocaleString() + ' K'],
     ['Response', effective === settings.response ? `Your setting · ${effective}%` : `${effective}% with this look`],
   ];

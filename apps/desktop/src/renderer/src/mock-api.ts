@@ -1,12 +1,12 @@
-import { DESIGN_BRIGHTNESS } from "@ambientlight/core";
+import { applyLook, DEFAULT_CALIBRATION, DESIGN_BRIGHTNESS, scaleBrightness } from "@ambientlight/core";
 import type { AmbientApi, AppState, FrameView, LookChoice, ShortcutsView } from "../../shared/api";
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS } from "../../shared/shortcuts";
 import { lookOf } from "./model/looks";
 
 /** The top brightness the main process would report (default calibration: 10–100 %). */
 function capFor(brightness: number, look: LookChoice | null): number {
-  const design = look ? lookOf(look).maxDimming : 100;
-  return Math.round(Math.min(100, Math.max(10, (design * brightness) / DESIGN_BRIGHTNESS)));
+  const calibration = look ? applyLook(DEFAULT_CALIBRATION, lookOf(look)) : DEFAULT_CALIBRATION;
+  return Math.round(scaleBrightness(calibration, brightness / DESIGN_BRIGHTNESS).maxDimming);
 }
 
 /**

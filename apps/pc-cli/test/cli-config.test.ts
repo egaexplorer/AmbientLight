@@ -136,13 +136,17 @@ describe("config", () => {
     assert.throws(() => resolveConfig(file, parseCommandLine(["sync", "--max-dimming", "30"]).flags), /cannot be higher/);
   });
 
-  it("reads brightness from the file and --brightness, within 10-100", () => {
-    assert.equal(resolveConfig(undefined, parseCommandLine(["sync"]).flags).brightness, 70);
-    const file = validateConfigFile({ brightness: 50 }, "test");
+  it("reads both config scales and uses the 10–150 scale for an explicit flag", () => {
+    assert.equal(resolveConfig(undefined, parseCommandLine(["sync"]).flags).brightness, 100);
+    const file = validateConfigFile({ brightness: 35 }, "test");
     assert.equal(resolveConfig(file, parseCommandLine(["sync"]).flags).brightness, 50);
-    assert.equal(resolveConfig(file, parseCommandLine(["once", "--brightness", "100"]).flags).brightness, 100);
+    const explicit = validateConfigFile({ brightness: 140, brightnessScale: 100 }, "test");
+    assert.equal(resolveConfig(explicit, parseCommandLine(["sync"]).flags).brightness, 140);
+    assert.equal(resolveConfig(file, parseCommandLine(["once", "--brightness", "150"]).flags).brightness, 150);
     assert.throws(() => validateConfigFile({ brightness: 5 }, "test"), /between 10 and 100/);
-    assert.throws(() => resolveConfig(undefined, parseCommandLine(["sync", "--brightness", "101"]).flags), /--brightness/);
+    assert.throws(() => validateConfigFile({ brightness: 101 }, "test"), /between 10 and 100/);
+    assert.throws(() => validateConfigFile({ brightnessScale: 70 }, "test"), /brightnessScale/);
+    assert.throws(() => resolveConfig(undefined, parseCommandLine(["sync", "--brightness", "151"]).flags), /--brightness/);
   });
 
   it("reads mutedGreenCorrection from the file and --muted-green, within 0-1", () => {

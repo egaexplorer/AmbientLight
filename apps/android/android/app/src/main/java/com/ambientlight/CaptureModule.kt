@@ -41,8 +41,9 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
     }
 
     @ReactMethod fun saveSettings(settings: String, promise: Promise) {
-        context.getSharedPreferences("controls", Context.MODE_PRIVATE).edit().putString("settings", settings).apply()
-        promise.resolve(null)
+        val saved = context.getSharedPreferences("controls", Context.MODE_PRIVATE).edit()
+            .putString("settings", settings).commit()
+        if (saved) promise.resolve(null) else promise.reject("SETTINGS_SAVE", "Could not save controls.")
     }
 
     @ReactMethod fun start(host: String?, promise: Promise) {

@@ -19,8 +19,10 @@ The project began with the November 21, 2026 specification in the [Google Drive 
 Use the `docs` subfolder of `Screen-Sync Ambilight` to find and save AmbientLight test builds and related
 documents. [Open the Drive folder](https://drive.google.com/drive/folders/1E_X1_BgglnN0eX0P6U3Xn6NFl_XIjNKB)
 
-The milestone 6.1 test build is `im-bien-light-1.6.1.apk`. The Drive project guide also lists it under
-**Android test build**. [Download the Android 1.6.1 APK](https://drive.google.com/file/d/13DaS4McPt69zUbIZeDURhx_1tVTRh-YS/view?usp=drivesdk)
+The Android 1.6.2 test build includes shared brightness scaling and migrates existing phone settings on upgrade.
+[Download the Android 1.6.2 APK](https://drive.google.com/file/d/1mTXPIanIRxtBWUC_uKQOY-5lDQc_8kbB/view?usp=drivesdk)
+
+The milestone 6.1 title-search build is also available. [Download the Android 1.6.1 APK](https://drive.google.com/file/d/13DaS4McPt69zUbIZeDURhx_1tVTRh-YS/view?usp=drivesdk)
 
 ## Open-source references
 

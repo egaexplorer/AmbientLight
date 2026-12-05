@@ -29,7 +29,10 @@ export {
   LOOK_NAMES,
   type LookName,
   lookForGenres,
+  MAX_BRIGHTNESS_SETTING,
   MAX_HUE_TURN,
+  migrateBrightnessSetting,
+  MIN_BRIGHTNESS_SETTING,
   scaleBrightness,
   turnHue,
 } from "./color/looks.js";

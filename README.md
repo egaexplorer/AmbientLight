@@ -121,10 +121,10 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
   says what changed and why, or why the AI wasn't used. Clicking the look's chip goes back to the plain genre look.
   The app reads the key from `.env` next to its settings file, and during development also from the `.env` next to
   the CLI's config.
-- **Brightness** (Home, under the live colors): 70 % shows the look as designed, and the bulb's top brightness
-  scales with it, so with Horror (capped at 45 %) 100 % gives 64 % and 35 % gives 22.5 %. It applies at once, also
-  while syncing, and is saved as `brightness`. The label shows what the bulb reaches ("bulb up to 45 %"); with no
-  look or a look capped at 100 %, settings above 70 change nothing.
+- **Brightness setting** on Home runs from 10% to 150%. At 100%, the look runs as designed. A setting of 150%
+  gives 1.5× the intended brightness, up to the bulb's 100% maximum. Horror can reach about 23%, 45%, or 68%
+  at settings of 50%, 100%, or 150%. The control shows your setting separately from the bulb's maximum and saves
+  your changes while syncing.
 - **Minimize while syncing** (on by default) keeps the app's own window out of the captured picture.
 - **Keyboard shortcuts** change the look without leaving the film or game. They work in any app while I'm bien light
   is open, also minimized. A small popup at the bottom of the screen says what changed, without taking focus.
@@ -172,7 +172,8 @@ Command-line flags override it.
 | `colorMode` | `"dominant"` | `"dominant"`: the bulb shows the strongest color on screen (by area and vividness), so red and green never mix into an orange that isn't there. `"average"`: all colors are mixed. |
 | `minChange` | `4` | Changes smaller than this (0–255 scale) aren't sent, which avoids flooding the bulb. |
 | `keepAliveMs` | `2000` | Re-sends the current color this often in case a UDP packet was lost. |
-| `brightness` | `70` | 10–100. 70 shows a film look (or plain sync) as designed; the top brightness scales linearly with it, up to the bulb's 100 % (Horror's 45 % becomes 64 % at 100). The desktop app's Brightness slider. CLI: `--brightness`. |
+| `brightness` | `100` | 10–150 when `brightnessScale` is 100. A setting of 100 shows a look or plain sync as designed. The desktop slider and CLI `--brightness` use this scale. |
+| `brightnessScale` | | Set to `100` with a new explicit `brightness` value. An unmarked value uses the previous scale and is converted when loaded. |
 | `restoreOnExit` | `true` | Restores the bulb's previous color, white, or scene when `sync` or `rain` stops. |
 | `weatherArea` | `null` | BMKG village code (adm4) for `rain`, e.g. `"31.71.03.1001"` (Kemayoran). |
 | `calibration.saturationBoost` | `1.3` | Makes washed-out average colors more vivid. |
@@ -185,6 +186,10 @@ Command-line flags override it.
 | `calibration.whiteTemp` | `5000` | Color temperature (K, 2200–6500) for white: lower is warmer (4000 looks warm next to a screen), 6500 matches a screen's white but looks cool. |
 | `calibration.paleWhite` | `140` | White LED level (0–255) for pale colors. They are sent as the WiZ app sends them: the pure hue plus the white LEDs, tinted warm or cold by the hue (except muted greens, see the next row). Mixed from RGB alone they look pink. `0` = RGB only. |
 | `calibration.mutedGreenCorrection` | `1` | Muted (grayish) yellow-green to green scenes of dark or medium brightness get their own faint tint on cool white, because with `saturationBoost`, `gamma` and warm white they look yellow. Orange, skin, vivid colors and bright pages aren't affected, and brightness never changes. `0` = off, values between blend. CLI: `--muted-green`. |
+
+Windows loads older unmarked brightness values on the new scale and records `brightnessScale: 100` the next time
+it saves a non-default setting. For scripts with an explicit `--brightness` flag, multiply the old value by 100/70
+and round to the nearest integer. For example, old 70 becomes 100 and old 100 becomes 143.
 
 ### Tuning tips (Phase 3)
 
@@ -248,9 +253,9 @@ npm run sync -- --look horror               # pick it yourself, no internet
 | `action` | 100 % | 5500 K | Strong, nearby colors lean red-orange |
 | `drama` | 80 % | 3800 K | Soft, natural |
 
-- A look works on top of your calibration: it scales saturation and gamma, can only lower your `maxDimming` (`brightness` above
-  70 then brightens it again), and turns
+- A look scales your calibrated saturation and gamma, sets its intended maximum at or below `maxDimming`, and turns
   hues by at most 20° before gamma. Colors far from the look's hue and muted greens aren't turned.
+  A `brightness` setting above 100 can then raise the peak within the bulb's output range.
 - The title must match exactly (case and punctuation don't matter), including other names in the article's first
   sentence, so Indonesian titles work. A similar title is suggested, never guessed. Comedy horror counts as comedy.
 - Only the title is sent, once: to English Wikipedia for a film, to TVmaze for a series. Results are cached in
@@ -409,6 +414,6 @@ The Android [standalone test APK](apps/android/README.md) can read, briefly chan
 
 Android can also discover WiZ bulbs over Wi-Fi. See the [Android runbook](apps/android/README.md#automatic-discovery) for the emulator launch command.
 
-The standalone Android 1.6.1 test APK syncs one WiZ bulb at 10 FPS. Choose and verify a bulb, preview any of 15 film or game looks, and adjust brightness and response while another app is being shared. Stop restores the session’s original bulb state and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb, applied look and tuning. [Android runbook](apps/android/README.md#find-a-look-by-title) · [Android UI/UX principles](docs/ANDROID_UI_UX.md#android-uiux-principles)
+The standalone Android 1.6.3 test APK syncs one WiZ bulb at 10 FPS. Choose and verify a bulb, preview any of 15 film or game looks, and adjust brightness and response while another app is being shared. On Android, Windows, and the CLI, 100% brightness shows the look as designed. Stop restores the session’s original bulb state and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb, applied look and tuning. [Android runbook](apps/android/README.md#find-a-look-by-title) · [Android UI/UX principles](docs/ANDROID_UI_UX.md#android-uiux-principles)
 
 In the Android Look preview, **Illustrative room lighting** shows the same room relit for each preset, including the light reflected from the floor and walls. The photo responds subtly to changes in brightness and warmth. [Look preview](docs/ANDROID_UI_UX.md#phone-tablet-and-future-android-tv)

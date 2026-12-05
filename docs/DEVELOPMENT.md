@@ -184,7 +184,7 @@ npm run state                                          # did Stop restore the bu
   stop, then run `npm run once` on the same picture. After the smoothing settles, the last logged frame should equal
   what the bulb reports. Add `--look horror` to `once` after `setLook({ set: "film", name: "horror" })` in the app
   (`--game-look shooter` after `setLook({ set: "game", name: "shooter" })`), and
-  `--brightness` with the app's setting if it isn't 70 (the app keeps its own config in `%APPDATA%`).
+  `--brightness` with the app's setting if it differs from 100 (the app keeps its own config in `%APPDATA%`).
 - Follow [Testing with a real bulb](#testing-with-a-real-bulb) before running these commands. Only one copy of the
   app runs, so a second start quits at once.
 - The debugging port listens on 127.0.0.1 only; leave it off for normal use.

@@ -77,12 +77,18 @@ export function applyLook(calibration: CalibrationOptions, look: FilmLook): Cali
   };
 }
 
-/** The brightness setting that shows a look (or plain sync) as designed. Above it the light gets brighter. */
-export const DESIGN_BRIGHTNESS = 70;
+export const MIN_BRIGHTNESS_SETTING = 10;
+export const DESIGN_BRIGHTNESS = 100;
+export const MAX_BRIGHTNESS_SETTING = 150;
+
+/** Converts a saved setting from the old scale, where 70 meant the look as designed. */
+export function migrateBrightnessSetting(setting: number): number {
+  return Math.round(setting * DESIGN_BRIGHTNESS / 70);
+}
 
 /**
  * Scales the top brightness by `factor` (the brightness setting divided by `DESIGN_BRIGHTNESS`), between
- * `minDimming` and the bulb's 100 %: Horror's 45 % becomes 64.3 % at a setting of 100 and 22.5 % at 35. The color base
+ * `minDimming` and the bulb's 100 %: Horror's 45 % becomes 67.5 % at a setting of 150 and 22.5 % at 50. The color base
  * moves with the cap, as in `applyLook`, so dark colored scenes keep their place between the two limits.
  */
 export function scaleBrightness(calibration: CalibrationOptions, factor: number): CalibrationOptions {

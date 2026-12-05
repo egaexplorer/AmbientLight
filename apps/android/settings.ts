@@ -1,14 +1,16 @@
 import {
-  applyLook, applyPace, DEFAULT_CALIBRATION, DEFAULT_SYNC_OPTIONS, FILM_LOOKS, GAME_LOOKS,
-  tuneLook, scaleBrightness, type GameLookName, type LookName, type FilmLook, type GamePace,
+  applyLook, applyPace, DEFAULT_CALIBRATION, DEFAULT_SYNC_OPTIONS, DESIGN_BRIGHTNESS, FILM_LOOKS, GAME_LOOKS,
+  MAX_BRIGHTNESS_SETTING, migrateBrightnessSetting, MIN_BRIGHTNESS_SETTING, tuneLook, scaleBrightness,
+  type GameLookName, type LookName, type FilmLook, type GamePace,
 } from '@ambientlight/core';
 
 import {readMatch, type TitleMatch} from './titleLooks';
 
 export type Group = 'film' | 'game';
 export type LookId = 'none' | `film:${LookName}` | `game:${GameLookName}`;
-export type Settings = {host: string; brightness: number; response: number; look: LookId; titleMatch?: TitleMatch | undefined};
-export const defaults: Settings = {host: '', brightness: 100, response: 70, look: 'none'};
+const SETTINGS_VERSION = 2;
+export type Settings = {version: number; host: string; brightness: number; response: number; look: LookId; titleMatch?: TitleMatch | undefined};
+export const defaults: Settings = {version: SETTINGS_VERSION, host: '', brightness: DESIGN_BRIGHTNESS, response: 70, look: 'none'};
 
 export function validHost(ip: string) {
   const parts = ip.split('.');
@@ -24,32 +26,71 @@ function definition(id: string): (FilmLook & {pace?: GamePace}) | undefined {
   return undefined;
 }
 
-export function readSettings(stored: string | null): Settings {
+function selectedLook(settings: Settings) {
+  const base = definition(settings.look);
+  const tuning = settings.titleMatch?.look === settings.look ? settings.titleMatch.tuning : undefined;
+  return base && tuning ? tuneLook(base, tuning) : base;
+}
+
+function lookCalibration(look: FilmLook | undefined) {
+  return look ? applyLook(DEFAULT_CALIBRATION, look) : DEFAULT_CALIBRATION;
+}
+
+function migrateBrightness(settings: Settings): number {
+  if (settings.brightness === 100) return DESIGN_BRIGHTNESS;
+
+  const calibration = lookCalibration(selectedLook(settings));
+  const previousPeak = Math.min(settings.brightness, calibration.maxDimming);
+  let nearest = DESIGN_BRIGHTNESS;
+  let smallestDifference = Infinity;
+  for (let value = MIN_BRIGHTNESS_SETTING; value <= MAX_BRIGHTNESS_SETTING; value++) {
+    const nextPeak = scaleBrightness(calibration, value / DESIGN_BRIGHTNESS).maxDimming;
+    const difference = Math.abs(nextPeak - previousPeak);
+    const tied = Math.abs(difference - smallestDifference) < 1e-9;
+    if (tied ? Math.abs(value - DESIGN_BRIGHTNESS) < Math.abs(nearest - DESIGN_BRIGHTNESS) : difference < smallestDifference) {
+      nearest = value;
+      smallestDifference = difference;
+    }
+  }
+  return nearest;
+}
+
+export function readSettings(stored: string | null): {settings: Settings; needsMigration: boolean} {
   let raw: Partial<Settings> | null;
-  try { raw = JSON.parse(stored ?? '{}'); } catch { return {...defaults}; }
-  const percent = (n: unknown, min: number, fallback: number) =>
-    typeof n === 'number' && Number.isInteger(n) && n >= min && n <= 100 ? n : fallback;
-  const match = readMatch(raw?.titleMatch);
-  return {
-    ...(match && match.look === raw?.look ? {titleMatch: match} : {}),
-    host: typeof raw?.host === 'string' && validHost(raw.host) ? raw.host : '',
-    brightness: percent(raw?.brightness, 10, defaults.brightness),
-    response: percent(raw?.response, 1, defaults.response),
-    look: typeof raw?.look === 'string' && definition(raw.look) ? raw.look : 'none',
+  try { raw = JSON.parse(stored ?? 'null'); } catch { raw = null; }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {settings: {...defaults}, needsMigration: false};
+  }
+
+  const percent = (n: unknown, min: number, max: number) =>
+    typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max ? n : undefined;
+  const match = readMatch(raw.titleMatch);
+  const legacyCeiling = raw.version === undefined;
+  const needsMigration = legacyCeiling || raw.version === 1;
+  const brightness = percent(raw.brightness, MIN_BRIGHTNESS_SETTING, needsMigration ? 100 : MAX_BRIGHTNESS_SETTING);
+  const settings: Settings = {
+    ...defaults,
+    ...(typeof raw.version === 'number' && !needsMigration ? {version: raw.version} : {}),
+    ...(match && match.look === raw.look ? {titleMatch: match} : {}),
+    host: typeof raw.host === 'string' && validHost(raw.host) ? raw.host : '',
+    brightness: brightness ?? defaults.brightness,
+    response: percent(raw.response, 1, 100) ?? defaults.response,
+    look: typeof raw.look === 'string' && definition(raw.look) ? raw.look : 'none',
   };
+  if (needsMigration && brightness !== undefined) {
+    settings.brightness = legacyCeiling ? migrateBrightness(settings) : migrateBrightnessSetting(brightness);
+  }
+  return {settings, needsMigration};
 }
 
 export function optionsFor(settings: Settings) {
-  const base = definition(settings.look);
-  const tuning = settings.titleMatch?.look === settings.look ? settings.titleMatch.tuning : undefined;
-  const look = base && tuning ? tuneLook(base, tuning) : base;
-  const calibration = look ? applyLook(DEFAULT_CALIBRATION, look) : DEFAULT_CALIBRATION;
-  const cap = Math.min(settings.brightness, calibration.maxDimming);
+  const look = selectedLook(settings);
+  const calibration = lookCalibration(look);
   const response = {smoothing: settings.response / 100, sceneCut: DEFAULT_SYNC_OPTIONS.sceneCut};
   return {
     fps: 10,
     ...applyPace(response, look?.pace ?? 'normal'),
-    calibration: {...scaleBrightness(calibration, cap / calibration.maxDimming), maxDimming: cap},
+    calibration: scaleBrightness(calibration, settings.brightness / DESIGN_BRIGHTNESS),
     // update() merges options, so clearing a previous hue must be explicit.
     hueTarget: look?.hue,
   };

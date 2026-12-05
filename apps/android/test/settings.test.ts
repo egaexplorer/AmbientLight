@@ -2,26 +2,60 @@
 import assert from 'node:assert/strict';
 import {it} from 'node:test';
 import {setTimeout as delay} from 'node:timers/promises';
-import {SyncSession, WizLight} from '@ambientlight/core';
+import {FILM_LOOKS, SyncSession, WizLight} from '@ambientlight/core';
+import {DEFAULT_CONFIG, syncOptionsFor} from '@ambientlight/node';
 import {FakeCapturer, FakeSocket, solidFrame} from '../../../packages/core/test/helpers.js';
 import {defaults, optionsFor, readSettings, type LookId} from '../settings.js';
 
 it('loads valid preferences individually and falls back on missing or invalid data', () => {
   for (const raw of [null, '{', 'null', '"old"', '{"host":"224.0.0.1","look":"film:constructor","brightness":9,"response":0}']) {
-    assert.deepEqual(readSettings(raw), defaults);
+    assert.deepEqual(readSettings(raw).settings, defaults);
   }
   for (const look of ['film:horror','game:horror']) {
     const record = {...defaults, host: '192.168.1.42', look, response: 1};
-    assert.deepEqual(readSettings(JSON.stringify(record)), record);
+    assert.deepEqual(readSettings(JSON.stringify(record)), {settings: record, needsMigration: false});
   }
-  assert.equal(readSettings('{"brightness":65,"look":"film:horror:typo"}').brightness, 65);
+  assert.equal(readSettings('{"brightness":65,"look":"film:horror:typo"}').settings.look, 'none');
 });
 
-it('keeps the Android ceiling, applies game pace and removes every override for No look', () => {
-  const opts = (look: LookId, brightness = 100) => optionsFor({...defaults, look, brightness});
-  assert.equal(opts('film:scifi', 90).calibration.maxDimming, 85);
-  assert.equal(opts('film:scifi', 60).calibration.maxDimming, 60);
-  assert.equal(opts('film:scifi', 10).calibration.maxDimming, 10);
+it('migrates a saved ceiling once and preserves the selected look, bulb and response', () => {
+  const saved = {host: '192.168.1.42', response: 64, look: 'film:horror'};
+  const old = JSON.stringify({...saved, brightness: 35});
+  const converted = {...defaults, ...saved, brightness: 78};
+  assert.deepEqual(readSettings(old), {settings: converted, needsMigration: true});
+  assert.deepEqual(readSettings(JSON.stringify(converted)), {settings: converted, needsMigration: false});
+
+  assert.equal(readSettings(JSON.stringify({...saved, brightness: 100})).settings.brightness, 100);
+  assert.equal(readSettings(JSON.stringify({...saved, brightness: 10})).settings.brightness, 22);
+  assert.equal(readSettings('{"brightness":65,"look":"none"}').settings.brightness, 65);
+});
+
+it('converts version 1 multiplier settings and preserves version 2 values up to 150%', () => {
+  for (const [old, brightness] of [[35, 50], [70, 100], [100, 143]] as const) {
+    const saved = {...defaults, version: 1, brightness: old, response: 80};
+    const converted = {...defaults, brightness, response: 80};
+    assert.deepEqual(readSettings(JSON.stringify(saved)), {settings: converted, needsMigration: true});
+    assert.deepEqual(readSettings(JSON.stringify(converted)), {settings: converted, needsMigration: false});
+  }
+  const custom = {...defaults, brightness: 150};
+  assert.deepEqual(readSettings(JSON.stringify(custom)), {settings: custom, needsMigration: false});
+  const invalid = readSettings(JSON.stringify({...custom, brightness: 151, response: 120}));
+  assert.deepEqual(invalid.settings, defaults);
+});
+
+it('matches Windows brightness scaling for Horror and No look', () => {
+  for (const [brightness, peak] of [[50, 23], [100, 45], [150, 68]] as const) {
+    const horror = optionsFor({...defaults, brightness, look: 'film:horror'});
+    const noLook = optionsFor({...defaults, brightness});
+    const windows = {...DEFAULT_CONFIG, brightness};
+    assert.deepEqual(horror.calibration, syncOptionsFor(windows, FILM_LOOKS.horror).calibration);
+    assert.equal(Math.round(horror.calibration.maxDimming), peak);
+    assert.deepEqual(noLook.calibration, syncOptionsFor(windows).calibration);
+  }
+});
+
+it('applies game pace and removes every override for No look', () => {
+  const opts = (look: LookId) => optionsFor({...defaults, look});
   assert.equal(opts('game:racing').smoothing, 0.95);
   assert.equal(opts('game:racing').sceneCut, 25);
   assert.equal(opts('game:cozy').smoothing, 0.4);

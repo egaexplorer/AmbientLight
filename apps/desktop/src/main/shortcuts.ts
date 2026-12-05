@@ -110,7 +110,7 @@ export function stepLook(current: LookChoice | null, set: LookSet, step: 1 | -1)
   return next === 0 ? null : lookIn(set, next - 1)!;
 }
 
-/** The brightness one key press away: the next multiple of BRIGHTNESS_STEP up or down, within 10–100. */
+/** The next multiple of BRIGHTNESS_STEP up or down within the shared brightness range. */
 export function stepBrightness(value: number, step: 1 | -1): number {
   const [min, max] = RANGES.brightness;
   const next = step === 1 ? (Math.floor(value / BRIGHTNESS_STEP) + 1) * BRIGHTNESS_STEP : (Math.ceil(value / BRIGHTNESS_STEP) - 1) * BRIGHTNESS_STEP;

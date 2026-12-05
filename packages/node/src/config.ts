@@ -10,7 +10,10 @@ import {
   DESIGN_BRIGHTNESS,
   type FilmLook,
   type GamePace,
+  MAX_BRIGHTNESS_SETTING,
   MAX_FPS,
+  migrateBrightnessSetting,
+  MIN_BRIGHTNESS_SETTING,
   MIN_FPS,
   scaleBrightness,
   type SyncOptions,
@@ -48,7 +51,7 @@ export interface AppConfig {
   /** Put the bulbs back the way they were when sync stops. */
   restoreOnExit: boolean;
   /**
-   * Brightness setting, 10-100: 70 shows the look (or plain sync) as designed, and the top brightness scales
+   * Brightness setting, 10–150. 100 shows the look (or plain sync) as designed, and the top brightness scales
    * linearly with it, up to the bulb's 100 % (`scaleBrightness`).
    */
   brightness: number;
@@ -59,6 +62,7 @@ export interface AppConfig {
 
 /** Shape of ambientlight.config.json — every field optional. */
 export type ConfigFile = Partial<Omit<AppConfig, "screen" | "weatherArea" | "calibration">> & {
+  brightnessScale?: typeof DESIGN_BRIGHTNESS;
   screen?: string | number | null;
   weatherArea?: string | null;
   calibration?: Partial<CalibrationOptions>;
@@ -103,7 +107,7 @@ export const RANGES = {
   minChange: [0, 255],
   sceneCut: [0, 255],
   keepAliveMs: [100, 60_000, true],
-  brightness: [10, 100, true],
+  brightness: [MIN_BRIGHTNESS_SETTING, MAX_BRIGHTNESS_SETTING, true],
 } as const satisfies Partial<Record<keyof AppConfig, Range>>;
 
 export const CALIBRATION_RANGES = {
@@ -143,6 +147,14 @@ export function validateConfigFile(value: unknown, source: string): ConfigFile {
   for (const [key, raw] of Object.entries(value)) {
     switch (key) {
       case "$schema":
+        break;
+      case "brightnessScale":
+        if (raw !== DESIGN_BRIGHTNESS) throw new UserError(`${source}: "brightnessScale" must be ${DESIGN_BRIGHTNESS}`);
+        out.brightnessScale = DESIGN_BRIGHTNESS;
+        break;
+      case "brightness":
+        out.brightness = checkNumber("brightness", raw,
+          value.brightnessScale === DESIGN_BRIGHTNESS ? RANGES.brightness : [MIN_BRIGHTNESS_SETTING, 100, true], source);
         break;
       case "bulbs":
         if (!Array.isArray(raw) || raw.some((ip) => typeof ip !== "string" || ip.trim() === "")) {
@@ -229,8 +241,9 @@ export function applyConfigFile(file: ConfigFile | undefined): AppConfig {
     calibration: { ...DEFAULT_CONFIG.calibration },
   };
   if (file) {
-    const { calibration, screen, weatherArea, ...rest } = file;
+    const { brightness, brightnessScale, calibration, screen, weatherArea, ...rest } = file;
     Object.assign(config, rest);
+    if (brightness !== undefined) config.brightness = brightnessScale === DESIGN_BRIGHTNESS ? brightness : migrateBrightnessSetting(brightness);
     if (rest.bulbs) config.bulbs = [...rest.bulbs];
     if (screen !== undefined) config.screen = screen ?? undefined;
     if (weatherArea !== undefined) config.weatherArea = weatherArea ?? undefined;
@@ -263,6 +276,7 @@ export function toConfigFile(config: AppConfig): ConfigFile {
     const value = config[key];
     if (value !== DEFAULT_CONFIG[key]) out[key] = value ?? null;
   }
+  if (file.brightness !== undefined) file.brightnessScale = DESIGN_BRIGHTNESS;
   const calibration: Partial<CalibrationOptions> = {};
   for (const key of Object.keys(DEFAULT_CONFIG.calibration) as Array<keyof CalibrationOptions>) {
     if (config.calibration[key] !== DEFAULT_CONFIG.calibration[key]) calibration[key] = config.calibration[key];

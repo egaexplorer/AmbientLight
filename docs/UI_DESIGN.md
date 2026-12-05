@@ -108,7 +108,7 @@ What backs each control. "IPC" names the `window.ambient` call (see ARCHITECTURE
 | Home | Live colors: screen average, hue source, bulb | `sync:frame` events (`FrameReport.average`, `.color`, `previewRgb(output)`), 10 per second |
 | Home | Status pill and stats | `sync:state`, fps and capture ms from `sync:frame` |
 | Home | Film / Series / Game / Pick a look | IPC `findTitle` (Wikipedia or TVmaze, cached) → `lookForGenres`, or `gameLookForGenres` for a game; or a look chip (`LOOK_NAMES` + `FILM_LOOKS`, or on the Game tab `GAME_LOOK_NAMES` + `GAME_LOOKS`). `LookChoice.set` says which (`"film"` or `"game"`) |
-| Home | Brightness slider (10–100, 70 = the look as designed) | IPC `setBrightness` → `brightness` in the config → `syncOptionsFor` (`scaleBrightness`); `AppState.brightnessCap` is the bulb's resulting top % |
+| Home | Brightness setting slider (10–150%, 100% = the look as designed) | `setBrightness` saves the setting and applies it through `syncOptionsFor`. Home reports `AppState.brightnessCap` as a separate bulb maximum for the confirmed setting. |
 | Home | Bulbs strip | `bulbs` in the config; Find bulbs opens the dialog |
 | Home | Keyboard shortcuts button | Opens the Shortcuts dialog |
 | Shortcuts | Key table | IPC `getShortcuts` → `GlobalShortcuts.view()`: each action's accelerator and whether `globalShortcut.register` took it |

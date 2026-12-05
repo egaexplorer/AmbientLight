@@ -90,7 +90,7 @@ Options:
       --min-dimming <n>   Dimming for dark scenes, 10-100 (default 10)
       --max-dimming <n>   Dimming for bright scenes, 10-100 (default 100)
       --color-base <n>    Dimming that dark colored scenes start from, 10-100 (default 10)
-      --brightness <n>    10-100: 70 shows the look as designed, higher is brighter (default 70)
+      --brightness <n>    10-150. 100 shows the look as designed, 150 gives 1.5x (default 100)
       --white-saturation <0-1>  Below this saturation use the white LEDs; 0 = never (default 0.15)
       --white-temp <K>    Color temperature for white, 2200-6500 (default 5000)
       --pale-white <n>    White LED level for pale colors, 0-255; 0 = RGB only (default 140)

@@ -116,22 +116,23 @@ describe("scaleBrightness", () => {
     scaleBrightness(calibration, setting / DESIGN_BRIGHTNESS).maxDimming;
   const near = (actual: number, expected: number): void => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
 
-  it("shows a look as designed at 70 and scales it linearly around that", () => {
+  it("shows a look as designed at 100 and scales it linearly around that", () => {
     assert.deepEqual(scaleBrightness(horror, 1), horror);
-    near(top(100), 64.28571428571429);
-    near(top(35), 22.5);
-    assert.equal(calibrate({ r: 255, g: 255, b: 255 }, scaleBrightness(horror, 100 / DESIGN_BRIGHTNESS)).dimming, 64);
+    near(top(100), 45);
+    near(top(150), 67.5);
+    near(top(50), 22.5);
+    assert.equal(calibrate({ r: 255, g: 255, b: 255 }, scaleBrightness(horror, 150 / DESIGN_BRIGHTNESS)).dimming, 68);
   });
 
-  it("without a look, 70 is full brightness and lower settings dim", () => {
-    assert.equal(top(70, DEFAULT_CALIBRATION), 100);
+  it("without a look, 100 is full brightness and lower settings dim", () => {
     assert.equal(top(100, DEFAULT_CALIBRATION), 100);
-    near(top(35, DEFAULT_CALIBRATION), 50);
+    assert.equal(top(150, DEFAULT_CALIBRATION), 100);
+    near(top(50, DEFAULT_CALIBRATION), 50);
   });
 
   it("stays between minDimming and the bulb's 100 %", () => {
     assert.equal(top(10), 10);
-    assert.equal(top(100, applyLook(DEFAULT_CALIBRATION, FILM_LOOKS.romance)), 100);
+    assert.equal(top(150, applyLook(DEFAULT_CALIBRATION, FILM_LOOKS.romance)), 100);
   });
 
   it("moves the color base with the cap", () => {

@@ -175,6 +175,24 @@ The 1.6.1 APK (version code 8) was built on `codex/android-title-looks` with bun
 
 Windows `npm.cmd run check` passed 277 tests. The Android TypeScript check, Gradle `:app:testDebugUnitTest` and `:app:assembleRelease` passed. The physical POCO F5 run remains deferred. Evidence and the [bundled APK](../apps/android/android/app/build/title-looks/im-bien-light-1.6.1.apk) are local build artifacts. [Phone search](../apps/android/android/app/build/title-looks/phone-search.png) · [Tablet preview](../apps/android/android/app/build/title-looks/tablet-match.png) · [Simulated AI comparison](../apps/android/android/app/build/title-looks/phone-ai-comparison.png)
 
+## Shared brightness scaling · 1.6.2
+
+The APK was built on Windows on December 5, 2026. Its manifest reports package `com.ambientlight`, version 1.6.2, version code 9, minimum SDK 24 and target SDK 36. The APK includes the JavaScript bundle and verifies with the Android debug signing key. SHA-256 is `9B518B9AFA1251F3ADFCB3338CCE04C39860688192C4202745CC47C9B50390D8`. [1.6.2 APK on Drive](https://drive.google.com/file/d/1mTXPIanIRxtBWUC_uKQOY-5lDQc_8kbB/view?usp=drivesdk)
+
+`npm.cmd run check`, `npm.cmd run android:typecheck`, `:app:testDebugUnitTest` and `:app:assembleRelease` passed. The Android settings tests compare the Windows and Android calibration for Horror and No look. They cover saving and reloading a converted record, retaining the bulb, look and response, converting an AI-tuned look, and keeping a versioned 100% setting.
+
+## 100% brightness baseline · 1.6.3
+
+The Windows suite, Android type-check, Gradle unit tests and release build passed. The tests cover the shared 10–150% range, Windows and Android output parity, AI tuning, CLI flags, Windows shortcuts, and settings migration. The [local APK](../apps/android/android/app/build/outputs/apk/release/app-release.apk) reports version 1.6.3, build 10. It contains the JavaScript bundle and its signature verifies. SHA-256 is `4588B913C70D6F485D030741EAE7730DB4E3F8B156973BC3E7C1A8D4C07993C3`.
+
+Device verification is pending. Check that the 1.6.2 defaults migrate to 100% and a 1.6.1 Horror ceiling of 35% migrates to 78% with a bulb peak of about 35%. Relaunch and check the saved value. Try tapping and dragging both Android sliders, cancel a drag, and verify endpoint and step-button behavior with TalkBack. Compare Home and Preview with a real bulb at 50%, 100%, and 150%, then check that Stop restores the saved state. [Migration rules and expected peaks](UI_REUSE_PLAN.md#brightness-and-android-migration)
+
+## Look preview lamp prototype
+
+On December 5, 2026, tested a bundled release APK built from `4e358de` plus the local changes on a temporary Medium Phone emulator (Android 17/API 37, app target 36). Used a loopback bulb fixture for setup. At 100% brightness, the same sample produced a visibly dimmer lamp in Horror than in Sci-fi. The full room, details and Apply action fit at 1080 × 2400 in portrait and 1920 × 1080 in landscape. Back returned to the picker, and Home still showed No look applied. [Horror phone](../apps/android/android/build/look-preview/horror-phone.png) · [Sci-fi phone](../apps/android/android/build/look-preview/scifi-phone.png) · [Sci-fi tablet](../apps/android/android/build/look-preview/scifi-tablet.png)
+
+`npm.cmd run check` passed all 282 tests, and `npm.cmd run android:typecheck` and `:app:assembleRelease` passed. The preview tests also cover Romance, No look, brightness scaling, and switching between the base and tuned title look.
+
 ## Prerendered look photos
 
-The release build bundles 15 approved room photos at 975 × 650, plus the original for No look. Verified the preset mapping and compared the JPEG hashes in the APK with the source assets. `npm.cmd run check` passed all 280 tests on the photo branch. Android type-check, `:app:assembleRelease` and APK signature verification also passed. The preview tests cover the untinted baseline, changes in bulb peak and AI warmth, and vividness in the swatches.
+The bundled release build from `4e358de` plus the local changes contains all 15 approved 975 × 650 JPEGs and the original room photo. Verified each preset’s mapping and compared the JPEG hashes inside the APK with the source assets. `npm.cmd run check` passed all 283 tests. Android type-check, `:app:assembleRelease` and APK signature verification passed. Tests cover the untinted baseline, changes in bulb peak and AI warmth, and vividness in the swatches. [Local Android test build](../apps/android/android/build/look-photo-verification/im-bien-light-look-photos.apk)

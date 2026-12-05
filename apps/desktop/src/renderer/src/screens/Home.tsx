@@ -1,8 +1,9 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { DESIGN_BRIGHTNESS, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING } from "@ambientlight/core";
 import type { AppState, FrameView, LookChoice, TitleKind } from "../../../shared/api";
 import { api } from "../api";
 import { Button, Card, Swatch } from "../components/ui";
-import { brightnessText, statsText, statusText, titleErrorText } from "../model/format";
+import { brightnessPeakText, statsText, statusText, titleErrorText } from "../model/format";
 import { gameLookChips, lookChips, lookLabel, sameLook, tuningText } from "../model/looks";
 
 type LookMode = TitleKind | "pick";
@@ -166,6 +167,7 @@ function BrightnessControl({ state }: { state: AppState | null }) {
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlight = useRef(0);
 
   useEffect(
     () => () => {
@@ -179,14 +181,18 @@ function BrightnessControl({ state }: { state: AppState | null }) {
     const value = pending.current;
     if (value === null) {
       timer.current = null;
-      setDragged(null);
+      if (!inFlight.current) setDragged(null);
       return;
     }
     pending.current = null;
+    inFlight.current++;
     api.setBrightness(value).then(
       () => setError(null),
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
-    );
+    ).finally(() => {
+      inFlight.current--;
+      if (!inFlight.current && !timer.current) setDragged(null);
+    });
     timer.current = setTimeout(flush, BRIGHTNESS_SEND_MS);
   }
 
@@ -196,20 +202,20 @@ function BrightnessControl({ state }: { state: AppState | null }) {
     if (!timer.current) flush();
   }
 
-  const value = dragged ?? state?.brightness ?? 70;
+  const value = dragged ?? state?.brightness ?? DESIGN_BRIGHTNESS;
   return (
     <div className="flex flex-col gap-1 border-t border-line pt-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <label htmlFor="brightness" className="text-[13px] font-semibold">
-          Brightness
+          Brightness setting
         </label>
-        <span className="text-[13px] tabular-nums text-ink-strong">{brightnessText(value, state?.brightnessCap ?? 100)}</span>
+        <span className="text-[13px] tabular-nums text-ink-strong">{value}%</span>
       </div>
       <input
         id="brightness"
         type="range"
-        min={10}
-        max={100}
+        min={MIN_BRIGHTNESS_SETTING}
+        max={MAX_BRIGHTNESS_SETTING}
         step={1}
         value={value}
         disabled={!state}
@@ -218,7 +224,7 @@ function BrightnessControl({ state }: { state: AppState | null }) {
         className="h-11 w-full cursor-pointer accent-soft"
       />
       <span id="brightness-hint" className="text-xs text-muted">
-        70 % is the look as designed. Higher brightens it.
+        {state && (state.brightness === value ? brightnessPeakText(state.brightnessCap) : "Updating brightness…")}
       </span>
       {error && (
         <p role="alert" className="m-0 text-[13px] text-warn">

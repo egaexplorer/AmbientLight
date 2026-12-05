@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {AccessibilityInfo, BackHandler, ScrollView, StatusBar, useWindowDimensions, View} from 'react-native';
+import {MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING} from '@ambientlight/core';
 import {useCaptureControls} from './CaptureControls';
 import {ChooseBulb} from './ChooseBulb';
 import {Action, colors, Icon, Stepper, Tap, Text, ui, useControlScale, type SymbolName} from './controlsUI';
@@ -51,7 +52,8 @@ export default function App() {
   async function load() {
     try {
       setError('');
-      const value = readSettings(await capture.readSettings());
+      const {settings: value, needsMigration} = readSettings(await capture.readSettings());
+      if (needsMigration) await capture.saveSettings(JSON.stringify(value));
       saved.current = value; setSettings(value); setReady(true);
     } catch {setError('Could not load saved controls. Try again.');}
   }
@@ -130,8 +132,12 @@ export default function App() {
         <QuickCard title="WiZ bulb" icon="bulb" value={status.host || settings.host} disabled={active || pending} focus={returnFocus === 'bulb'} onPress={() => open('bulb')}/>
         <QuickCard title="Response speed" icon="speed" value={effective + '%'} disabled={!canTune} focus={returnFocus === 'speed'} onPress={() => open('speed')}/>
       </View>
-      <Stepper title="Brightness limit" value={settings.brightness} min={10} step={5} quiet={active} disabled={!canTune}
-        detail={settings.look === 'none' ? 'Maximum bulb brightness' : `Up to ${Math.round(opts.calibration.maxDimming)}% with ${lookName(settings.look)}`}
+      <Stepper title="Brightness setting" icon="sun" value={settings.brightness}
+        min={MIN_BRIGHTNESS_SETTING} max={MAX_BRIGHTNESS_SETTING} step={5} quiet={active} disabled={!canTune}
+        detail={brightness => {
+          const {maxDimming} = optionsFor({...settings, brightness}).calibration;
+          return `Bright scenes can reach ${Math.round(maxDimming)}% bulb brightness.`;
+        }}
         onChange={brightness => commit({brightness})}/>
       {running && <View style={ui.row}>
         <View style={{width: 16,height: 16,borderRadius: 8,backgroundColor: reduceMotion ? colors.muted : status.lastColor || colors.surface}}/>
@@ -167,7 +173,7 @@ export default function App() {
   } else if (page === 'speed') {
     title = 'Response speed';
     content = <><Text style={ui.text}>Choose how quickly the bulb follows changes on screen.</Text>
-      <Stepper title="Response speed" min={1} step={1} value={settings.response} quiet={active} disabled={!canTune}
+      <Stepper title="Response speed" icon="speed" min={1} step={1} value={settings.response} quiet={active} disabled={!canTune}
         detail={`Gentle to fast · With ${lookName(settings.look)}: ${effective}%`} onChange={response => commit({response})}/></>;
     footer = <Action primary title="Done" icon="check" onPress={() => home('speed')}/>;
   } else if (page === 'bulb') {

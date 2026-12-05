@@ -19,9 +19,12 @@ export function statsText(frame: FrameView | null): string {
   return `${fps} · capture ${frame.captureMs} ms · ${Math.round(frame.sentShare * 100)} % of frames sent`;
 }
 
-/** "70 % · bulb up to 45 %": the brightness setting, then the top brightness it gives with the current look. */
+export function brightnessPeakText(cap: number): string {
+  return `Bright scenes can reach ${cap}% bulb brightness.`;
+}
+
 export function brightnessText(value: number, cap: number): string {
-  return `${value} % · bulb up to ${cap} %`;
+  return `Setting ${value}%. ${brightnessPeakText(cap)}`;
 }
 
 /** A MAC as discovery reports it (`9877d56c94fe`), written in the usual pairs; a dash when unknown. */
