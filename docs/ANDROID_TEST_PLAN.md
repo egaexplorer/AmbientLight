@@ -174,3 +174,7 @@ The 1.6.1 APK (version code 8) was built on `codex/android-title-looks` with bun
 | Real bulb | On the same running session, search and Back left Sci-fi applied. Apply changed the look to Wednesday and the service kept its original run ID. Stop restored power on, 4000 K and 100% by independent readback. The test returned the room to its original power-off state with the same remembered settings. |
 
 Windows `npm.cmd run check` passed 277 tests. The Android TypeScript check, Gradle `:app:testDebugUnitTest` and `:app:assembleRelease` passed. The physical POCO F5 run remains deferred. Evidence and the [bundled APK](../apps/android/android/app/build/title-looks/im-bien-light-1.6.1.apk) are local build artifacts. [Phone search](../apps/android/android/app/build/title-looks/phone-search.png) · [Tablet preview](../apps/android/android/app/build/title-looks/tablet-match.png) · [Simulated AI comparison](../apps/android/android/app/build/title-looks/phone-ai-comparison.png)
+
+## Prerendered look photos
+
+The release build bundles 15 approved room photos at 975 × 650, plus the original for No look. Verified the preset mapping and compared the JPEG hashes in the APK with the source assets. `npm.cmd run check` passed all 280 tests on the photo branch. Android type-check, `:app:assembleRelease` and APK signature verification also passed. The preview tests cover the untinted baseline, changes in bulb peak and AI warmth, and vividness in the swatches.

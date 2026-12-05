@@ -1,35 +1,39 @@
 import type {ReactNode} from 'react';
-import {Image, ImageBackground, StyleSheet, useWindowDimensions, View} from 'react-native';
-import {calibrate, hsvToRgb, previewRgb, turnHue, type Rgb} from '@ambientlight/core';
+import {Image, ImageBackground, StyleSheet, useWindowDimensions, View, type ImageSourcePropType} from 'react-native';
+import {hsvToRgb, type Rgb} from '@ambientlight/core';
 import {colors, Icon, room, Tap, Text, ui, type SymbolName} from './controlsUI';
-import {optionsFor, type Group, type LookId, type Settings} from './settings';
+import {roomOverlays, sampleColor} from './lookPreview';
+import {defaults, optionsFor, type Group, type LookId, type Settings} from './settings';
 
-type Tile = {name: string; icon: SymbolName; accent: string; caption: string};
-const tile = (name: string, icon: SymbolName, accent: string, caption: string): Tile => ({name, icon, accent, caption});
+type Tile = {name: string; icon: SymbolName; accent: string; caption: string; photo: ImageSourcePropType};
+const tile = (name: string, icon: SymbolName, accent: string, caption: string, photo: ImageSourcePropType): Tile =>
+  ({name, icon, accent, caption, photo});
 const catalog = {
-  'film:scifi': tile('Sci-fi', 'planet', '#72dfe5', 'Vivid cyan'),
-  'film:horror': tile('Horror', 'moon', '#c3a7e6', 'Pale and dim'),
-  'film:action': tile('Action', 'bolt', '#ffae7c', 'Red-orange accents'),
-  'film:romance': tile('Romance', 'heart', '#f1a4bc', 'Soft pink accents'),
-  'film:thriller': tile('Thriller', 'eye', '#aab6f7', 'Deep and dim'),
-  'film:animation': tile('Animation', 'star', '#e4cb7c', 'Vivid colors'),
-  'film:comedy': tile('Comedy', 'smile', '#a9d992', 'Warm and bright'),
-  'film:drama': tile('Drama', 'film', '#cac0ae', 'Soft and natural'),
-  'game:racing': tile('Racing & sports', 'flag', '#76d9df', 'Fast · Cyan accents'),
-  'game:cozy': tile('Cozy', 'leaf', '#b1de98', 'Calm · Warm whites'),
-  'game:shooter': tile('Shooter & fighting', 'target', '#ffa67f', 'Fast · Red-orange'),
-  'game:horror': tile('Horror', 'moon', '#c3a7e6', 'Pale and dim'),
-  'game:platformer': tile('Platformer', 'layers', '#e2c67c', 'Vivid colors'),
-  'game:strategy': tile('Strategy & sim', 'compass', '#a7b7f2', 'Calm · Natural colors'),
-  'game:adventure': tile('Adventure & RPG', 'spark', '#efab96', 'Strong colors'),
-  none: tile('No look', 'clear', '#d3d0c4', 'Screen colors'),
+  'film:scifi': tile('Sci-fi', 'planet', '#72dfe5', 'Vivid cyan', require('./art/look-rooms/film-scifi.jpg')),
+  'film:horror': tile('Horror', 'moon', '#c3a7e6', 'Pale and dim', require('./art/look-rooms/film-horror.jpg')),
+  'film:action': tile('Action', 'bolt', '#ffae7c', 'Red-orange accents', require('./art/look-rooms/film-action.jpg')),
+  'film:romance': tile('Romance', 'heart', '#f1a4bc', 'Soft pink accents', require('./art/look-rooms/film-romance.jpg')),
+  'film:thriller': tile('Thriller', 'eye', '#aab6f7', 'Deep and dim', require('./art/look-rooms/film-thriller.jpg')),
+  'film:animation': tile('Animation', 'star', '#e4cb7c', 'Vivid colors', require('./art/look-rooms/film-animation.jpg')),
+  'film:comedy': tile('Comedy', 'smile', '#a9d992', 'Warm and bright', require('./art/look-rooms/film-comedy.jpg')),
+  'film:drama': tile('Drama', 'film', '#cac0ae', 'Soft and natural', require('./art/look-rooms/film-drama.jpg')),
+  'game:racing': tile('Racing & sports', 'flag', '#76d9df', 'Fast · Cyan accents', require('./art/look-rooms/game-racing.jpg')),
+  'game:cozy': tile('Cozy', 'leaf', '#b1de98', 'Calm · Warm whites', require('./art/look-rooms/game-cozy.jpg')),
+  'game:shooter': tile('Shooter & fighting', 'target', '#ffa67f', 'Fast · Red-orange', require('./art/look-rooms/game-shooter.jpg')),
+  'game:horror': tile('Horror', 'moon', '#c3a7e6', 'Pale and dim', require('./art/look-rooms/game-horror.jpg')),
+  'game:platformer': tile('Platformer', 'layers', '#e2c67c', 'Vivid colors', require('./art/look-rooms/game-platformer.jpg')),
+  'game:strategy': tile('Strategy & sim', 'compass', '#a7b7f2', 'Calm · Natural colors', require('./art/look-rooms/game-strategy.jpg')),
+  'game:adventure': tile('Adventure & RPG', 'spark', '#efab96', 'Strong colors', require('./art/look-rooms/game-adventure.jpg')),
+  none: tile('No look', 'clear', '#d3d0c4', 'Screen colors', room),
 } satisfies Record<LookId, Tile>;
 export const lookName = (id: LookId) => catalog[id].name;
 export const groupName = (id: LookId) => id === 'none' ? 'Screen colors' : id.startsWith('game:') ? 'Game' : 'Film & series';
 const rgb = ({r,g,b}: Rgb) => `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
-const sample = [{r: 40,g: 61,b: 73}, {r: 78,g: 125,b: 133}, {r: 151,g: 171,b: 169}, {r: 215,g: 192,b: 151}];
+const samples = [{r: 40,g: 61,b: 73}, {r: 78,g: 125,b: 133}, {r: 211,g: 151,b: 218}, {r: 215,g: 192,b: 151}];
 
-export function Scene({look, activeTitle, hero, quiet, wide}: {look: LookId; activeTitle?: string; hero?: boolean; quiet?: boolean; wide?: boolean}) {
+export function Scene({look, activeTitle, hero, quiet, wide}: {
+  look: LookId; activeTitle?: string; hero?: boolean; quiet?: boolean; wide?: boolean;
+}) {
   const {height} = useWindowDimensions();
   const content = hero && <View style={s.caption}>
     <View style={ui.row}><Icon name={look.startsWith('game:') ? 'game' : look === 'none' ? 'clear' : 'film'} size={18}/>
@@ -39,12 +43,12 @@ export function Scene({look, activeTitle, hero, quiet, wide}: {look: LookId; act
       <View style={s.arrow}><Icon name="right" tint={colors.ink}/></View></View>
   </View>;
   if (quiet) return <View style={[s.scene, {minHeight: 120}]}>{content}</View>;
-  const hue = optionsFor({host: '', brightness: 100, response: 70, look}).hueTarget;
+  const hue = optionsFor({...defaults, look}).hueTarget;
   return <ImageBackground source={room} resizeMode="cover" accessible={false}
-    style={[s.scene, {minHeight: wide ? Math.max(260, height * 0.55) : hero ? 164 : 190}]}>
+    style={[s.scene, {minHeight: wide ? Math.max(260, height * 0.55) : 164}]}>
     {hue !== undefined && <View pointerEvents="none" style={[StyleSheet.absoluteFill, {opacity: 0.11, backgroundColor: rgb(hsvToRgb({h: hue, s: 0.65, v: 0.7}))}]}/>}
     {hero && <Image accessible={false} source={require('./art/scene-shade.png')} resizeMode="stretch"
-      style={[StyleSheet.absoluteFill, {width: '100%', height: '100%'}]}/>}
+      style={s.sceneLayer}/>}
     {content}
   </ImageBackground>;
 }
@@ -89,7 +93,8 @@ function HueRing({hue}: {hue: number}) {
 
 export function Preview({settings, id, wide, titleDetails}: {settings: Settings; id: LookId; wide: boolean; titleDetails?: ReactNode}) {
   const opts = optionsFor({...settings, look: id});
-  const designed = optionsFor({...settings, look: id, brightness: 100});
+  const designed = optionsFor({...settings, look: id, brightness: defaults.brightness});
+  const overlays = roomOverlays(opts.calibration, optionsFor({...defaults, look: id}).calibration);
   const effective = Math.round(opts.smoothing * 100);
   const lines = [
     ['Look brightness cap', designed.calibration.maxDimming + '%'],
@@ -100,20 +105,24 @@ export function Preview({settings, id, wide, titleDetails}: {settings: Settings;
   ];
   return <View style={[ui.stack, wide && s.gridRow]}>
     {!wide && titleDetails}
-    <View style={[ui.stack, wide && {flex: 1.12}]}><Scene look={id} wide={wide}/>
-      <Text style={ui.note}>Sample scene · illustrative palette</Text></View>
+    <View style={[ui.stack, wide && {flex: 1.12}]}>
+      <ImageBackground source={catalog[id].photo} resizeMode="cover" accessible={false} style={[s.scene, s.sampleRoom]}>
+        {overlays.map(layer => <View key={layer.backgroundColor} pointerEvents="none" style={[StyleSheet.absoluteFill, layer]}/>)}
+      </ImageBackground>
+      <Text style={ui.note}>Illustrative room lighting</Text></View>
     <View style={[ui.stack, wide && {flex: 1}]}>{wide && titleDetails}<View style={[ui.row, {justifyContent: 'space-between'}]}>
       <View style={ui.stack}><Text style={ui.label}>{catalog[id].caption}</Text><View style={ui.row}>
-        {sample.map(c => {
-          const toned = opts.hueTarget === undefined ? c : turnHue(c, opts.hueTarget);
-          return <View key={c.r} style={{width: 20,height: 20,borderRadius: 10,backgroundColor: rgb(previewRgb(calibrate(toned, opts.calibration)))}}/>;
-        })}</View></View>{opts.hueTarget !== undefined && <HueRing hue={opts.hueTarget}/>}</View>
+        {samples.map(c => <View key={c.r} style={{width: 20,height: 20,borderRadius: 10,backgroundColor: rgb(sampleColor(c, opts))}}/>)}
+      </View></View>{opts.hueTarget !== undefined && <HueRing hue={opts.hueTarget}/>}</View>
       {lines.map(([label, val]) => <View key={label} style={s.detail}><Text style={ui.note}>{label}</Text><Text style={ui.label}>{val}</Text></View>)}
     </View></View>;
 }
 
 const s = StyleSheet.create({
   scene: {justifyContent: 'flex-end', backgroundColor: colors.surface, overflow: 'hidden', borderRadius: 18},
+  // Match the bundled photos so the whole scene fits at every width.
+  sampleRoom: {width: '100%', aspectRatio: 975 / 650},
+  sceneLayer: {...StyleSheet.absoluteFill, width: '100%', height: '100%'},
   caption: {padding: 14, gap: 2}, arrow: {width: 40,height: 40,borderRadius: 20,
     backgroundColor: colors.cream, alignItems: 'center',justifyContent: 'center'},
   segments: {flexDirection: 'row', backgroundColor: colors.surface, padding: 3, borderRadius: 32},
