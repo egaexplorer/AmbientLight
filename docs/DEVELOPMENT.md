@@ -125,6 +125,7 @@ advisories and verified all 108 registry signatures in the installed Windows tre
 | `npm run typecheck` | Type-checks source and tests together (`tsconfig.tests.json`, then the desktop app's two tsconfigs) |
 | `npm run check` | build + typecheck + test (what CI runs) |
 | `npm run desktop` | Starts the desktop app from source (see below) |
+| `npm run desktop:package` | Bundles the desktop app and creates a portable Windows folder and ZIP |
 | `npm run discover` / `check-bulb` / `state` / `on` / `off` / `displays` / `color` / `once` / `sync` / `rain` / `help` | Run the CLI from source (`check-bulb` runs the CLI's `check` command; `npm run check` is the build + test script) |
 
 Pass CLI flags after `--`: `npm run sync -- --bulb 192.168.1.50 -v`.
@@ -136,7 +137,19 @@ To run the compiled CLI instead: `npm run build`, then `node apps/pc-cli/dist/ma
 npm run desktop                        # electron-vite dev: the app with hot reload of the UI
 npm run build -w @ambientlight/desktop # bundles main, preload and renderer into apps/desktop/out
 npm run typecheck -w @ambientlight/desktop
+npm run desktop:package                # builds the portable Windows app and ZIP
 ```
+
+The portable build uses the installed Windows Electron runtime and Windows' built-in `tar.exe`. Each build
+creates a directory under `apps/desktop/dist/windows-*/` with `I'm bien light.exe` inside the app folder and
+`Im-bien-light-Windows.zip` alongside it. The packaging script ships the production bundle and its external
+`screenshot-desktop` dependency under `resources/app` and the GDI helper source at `resources/gdi-capture.cs`.
+The app reads the same `%APPDATA%\AmbientLight` profile as the development build.
+
+Packaging uses the Windows .NET Framework 4 C# compiler to embed `apps/desktop/assets/app.ico` in the copied
+executable. Electron bundles the same icon for the window. When editing the [icon artwork](design/app-icon.svg),
+refresh the ICO frames at 16, 20, 24, 32, 40, 48, 64 and 256 px, the Android regular and round launcher PNGs,
+and the Android foreground and monochrome drawables under `apps/android/android/app/src/main/res`.
 
 - **Electron's runtime** is installed separately. From the repo root, run `npx install-electron --no` after
   the first `npm install` and whenever the Electron version changes. Electron 45 downloads the runtime on

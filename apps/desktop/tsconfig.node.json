@@ -9,7 +9,7 @@
     "declarationMap": false,
     "sourceMap": false,
     "noEmit": true,
-    "types": ["node"]
+    "types": ["node", "electron-vite/node"]
   },
   "include": ["src/main", "src/preload", "src/shared", "src/renderer/src/model", "test", "electron.vite.config.ts"]
 }

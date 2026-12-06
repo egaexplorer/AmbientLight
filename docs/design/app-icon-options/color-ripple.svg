@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="720" height="720">
+  <title>I'm bien light — Color Ripple</title>
+  <defs>
+    <linearGradient id="ripple-light" gradientUnits="userSpaceOnUse" x1="42" y1="42" x2="65" y2="67">
+      <stop stop-color="#fb99c8"/>
+      <stop offset="0.46" stop-color="#e36ac2"/>
+      <stop offset="1" stop-color="#967af8"/>
+    </linearGradient>
+  </defs>
+  <rect x="19" y="19" width="70" height="70" rx="16" fill="#151719"/>
+  <circle cx="54" cy="54" r="16.5" fill="url(#ripple-light)"/>
+  <path d="M56 28 A26 26 0 0 0 31 67 M52 80 A26 26 0 0 0 77 41"
+        fill="none" stroke="#e8e5dc" stroke-width="5.2" stroke-linecap="round"/>
+</svg>

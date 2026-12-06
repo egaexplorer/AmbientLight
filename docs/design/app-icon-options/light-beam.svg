@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="720" height="720">
+  <title>I'm bien light — Light Beam</title>
+  <defs>
+    <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="46" y1="47" x2="70" y2="75">
+      <stop stop-color="#b6f3bc"/>
+      <stop offset="0.48" stop-color="#61e0cc"/>
+      <stop offset="1" stop-color="#5b97e9"/>
+    </linearGradient>
+  </defs>
+  <rect x="19" y="19" width="70" height="70" rx="16" fill="#151719"/>
+  <g transform="rotate(-32 54 54)">
+    <path d="M43 49 H65 L77 69 Q79.5 73 75 75 C61.5 80 46.5 80 33 75 Q28.5 73 31 69 Z" fill="url(#beam)"/>
+    <path d="M48 31 Q49 29 51.5 29 H56.5 Q59 29 60 31 L67 42.5 Q68.5 45.5 65.5 45.5 H42.5 Q39.5 45.5 41 42.5 Z"
+          fill="#e8e5dc"/>
+  </g>
+</svg>

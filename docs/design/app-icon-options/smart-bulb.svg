@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="720" height="720">
+  <title>I'm bien light — Smart Bulb</title>
+  <defs>
+    <radialGradient id="warm-halo" gradientUnits="userSpaceOnUse" cx="54" cy="45" r="26">
+      <stop offset="0.5" stop-color="#f88178" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#f88178" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bulb-light" gradientUnits="userSpaceOnUse" cx="47" cy="38" r="30">
+      <stop stop-color="#ffe0a0"/>
+      <stop offset="0.53" stop-color="#ffb978"/>
+      <stop offset="1" stop-color="#ef7978"/>
+    </radialGradient>
+  </defs>
+  <rect x="19" y="19" width="70" height="70" rx="16" fill="#151719"/>
+  <circle cx="54" cy="45" r="26" fill="url(#warm-halo)"/>
+  <path d="M54 29 C44.5 29 37.5 36 37.5 45 C37.5 53 43 56 45.5 62.5 H62.5 C65 56 70.5 53 70.5 45 C70.5 36 63.5 29 54 29 Z"
+        fill="url(#bulb-light)" stroke="#e8e5dc" stroke-width="4.6" stroke-linejoin="round"/>
+  <path d="M47 70 H61 M50 76 H58" fill="none" stroke="#e8e5dc" stroke-width="4.6" stroke-linecap="round"/>
+</svg>

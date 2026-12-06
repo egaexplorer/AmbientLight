@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="720" height="720">
+  <title>I'm bien light — Prism</title>
+  <defs>
+    <linearGradient id="cyan" gradientUnits="userSpaceOnUse" x1="54" y1="54" x2="82" y2="39">
+      <stop stop-color="#c3f4ee"/>
+      <stop offset="1" stop-color="#62ddeb"/>
+    </linearGradient>
+    <linearGradient id="violet" gradientUnits="userSpaceOnUse" x1="54" y1="54" x2="84" y2="54">
+      <stop stop-color="#d9cbff"/>
+      <stop offset="1" stop-color="#a08aff"/>
+    </linearGradient>
+    <linearGradient id="coral" gradientUnits="userSpaceOnUse" x1="54" y1="56" x2="82" y2="68">
+      <stop stop-color="#ffd0ae"/>
+      <stop offset="1" stop-color="#f98592"/>
+    </linearGradient>
+  </defs>
+  <rect x="19" y="19" width="70" height="70" rx="16" fill="#151719"/>
+  <path d="M53 51 L79 37 Q81 36 81 38 V42 Q81 43 80 43.5 L56 54 Z" fill="url(#cyan)"/>
+  <path d="M55 53 L83 49 Q85 49 85 51 V55 Q85 57 83 57 L57 57 Z" fill="url(#violet)"/>
+  <path d="M57 56 L80 62 Q82 62.5 82 64 V68 Q82 70 80 69 L59 60 Z" fill="url(#coral)"/>
+  <path d="M45.5 32.5 L63 67.5 H28 Z" fill="#151719" stroke="#e8e5dc" stroke-width="4.8" stroke-linejoin="round"/>
+</svg>

@@ -97,7 +97,7 @@ class CaptureService : Service() {
             val stop = PendingIntent.getService(this, 1, Intent(this, CaptureService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
             val controls = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val text = if (host == null) "Screen capture is running" else "Screen sync with ${host}"
-            startForeground(14, builder.setSmallIcon(android.R.drawable.ic_menu_view)
+            startForeground(14, builder.setSmallIcon(R.drawable.ic_sync)
                 .setContentTitle("I'm bien light").setContentText(text).setContentIntent(controls)
                 .setOngoing(true).addAction(android.R.drawable.ic_media_pause, "Stop", stop).build())
 

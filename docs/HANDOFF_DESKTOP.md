@@ -59,8 +59,8 @@ Bulbs, Tuning, Setup wizard, Diagnostics, About and the tray menu. The wireframe
 - `electron.vite.config.ts` aliases `@ambientlight/core` and `@ambientlight/node` to their `src/`, so they are
   bundled. `screenshot-desktop` must stay external.
 - In development the GDI helper source is found at `app.getAppPath()/../../packages/node/native/gdi-capture.cs`.
-  Installed, it is `process.resourcesPath/gdi-capture.cs`, which the installer must ship as an `extraResources`
-  entry.
+  The portable build puts it at `process.resourcesPath/gdi-capture.cs`. The planned installer needs it at the
+  same path.
 - `productName: "I'm bien light"` in `apps/desktop/package.json` names the window, the installer and the `.exe`.
   Electron would also name the `%APPDATA%` folder after it, so `main/index.ts` pins `userData` to
   `%APPDATA%\AmbientLight` (the name before 2026-11-25) and existing settings carry over.

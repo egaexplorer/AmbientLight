@@ -19,6 +19,7 @@ import {
   UserError,
 } from "@ambientlight/node";
 import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent, shell } from "electron";
+import appIcon from "../../assets/app.ico?asset";
 import { CHANNELS } from "../shared/api";
 import { AppController, type Platform } from "./controller";
 import { frameLogLine } from "./frame-view";
@@ -107,6 +108,7 @@ function createWindow(): BrowserWindow {
     show: false,
     backgroundColor: "#111214",
     title: "I'm bien light",
+    icon: appIcon,
     autoHideMenuBar: true,
     webPreferences: {
       preload: preloadPath,

@@ -23,6 +23,8 @@ AI tuning of a look is built and tested with fakes and live summaries, not yet w
 The rain signal is a parked option: tested on live weather data and a fake bulb, not
 yet on a real bulb or with a real AI answer. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
+Look for the blue circle with cream ripples when opening the Windows app or finding it in the Android launcher.
+
 ## Repository layout
 
 ```text
@@ -96,11 +98,22 @@ You can pass any setting on the command line instead of the config file, e.g.
 | `npm run rain` | Weather signal on the bulb ([Rain signal](#rain-signal)). Don't run it at the same time as `sync` |
 | `npm run help` | All options |
 | `npm run desktop` | Starts the [desktop app](#desktop-app-windows) from source |
+| `npm run desktop:package` | Builds the portable Windows desktop app and its ZIP |
 
 ## Desktop app (Windows)
 
 The same sync without a terminal. The first milestone covers one flow: find a bulb, blink it, choose a film or game
 look (by title or by picking one), start, watch the live colors, stop.
+
+Extract `Im-bien-light-Windows.zip`, then double-click `I'm bien light.exe` in the extracted folder. Keep the
+supporting files with the executable. The build includes its own Electron runtime, so you can open it straight
+from File Explorer. If the development app is open, close it before launching the portable copy.
+
+To build the ZIP and app folder from this checkout, run `npm run desktop:package` on Windows. The command
+prints both paths under `apps/desktop/dist/`. See [desktop setup](docs/DEVELOPMENT.md#the-desktop-app)
+for the build prerequisites.
+
+To run from source during development:
 
 ```powershell
 npm install
@@ -144,9 +157,11 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
   or `null` to turn one off. While the app runs, its keys don't reach other programs. The keys stop when the window
   is closed (until the tray icon exists), and the popup doesn't show over exclusive full-screen games, though the keys
   still work there.
-- Settings live in `%APPDATA%\AmbientLight\ambientlight.config.json`. On the first start the app copies the CLI's
-  `ambientlight.config.json` (searched from where you ran `npm run desktop`), so bulbs and calibration carry over.
-  Only values that differ from the defaults are saved. Set `AMBIENTLIGHT_CONFIG` to use another file.
+- Settings live in `%APPDATA%\AmbientLight\ambientlight.config.json` and carry over to the portable build. When
+  running from source, the first launch can copy the CLI's `ambientlight.config.json` from the directory where
+  you ran `npm run desktop`. If you only used the CLI, you can copy that file into `%APPDATA%\AmbientLight`
+  before opening the portable app. Only values that differ from the defaults are saved. Set `AMBIENTLIGHT_CONFIG`
+  to use another file.
 - The first start makes Windows ask whether Electron can use the network, as it does for Node.js. Allow it on
   **Private networks**; on the test PC the app also worked with the question left unanswered.
 

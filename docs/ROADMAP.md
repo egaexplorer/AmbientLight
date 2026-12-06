@@ -152,6 +152,8 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
             checked in the browser preview. **Not yet pressed in the running app**: the user's app was open, and
             only one copy may run. Next: press each key with another app focused, then minimized; check that the
             popup shows over a borderless game and the Home chips follow; close the window and check the app quits
+- [x] Portable Windows build (2026-12-06). `npm run desktop:package` produces a double-clickable exe in an app
+      folder and a ZIP. See [desktop setup](DEVELOPMENT.md#the-desktop-app).
 - [ ] **MVP by 2026-12-10.** Setup wizard, Bulbs page with check report and power, Tuning page that applies live,
       display picker, tray (close to tray, start with Windows; it also keeps the keyboard shortcuts working with
       the window closed), Diagnostics, About with data credits, CLI `sync` on `SyncSession`, NSIS installer.
