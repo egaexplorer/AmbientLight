@@ -133,8 +133,7 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
   or pick a look. The Game tab shows the game looks, the other tabs the film looks. A look applies at once, also
   while syncing. With an AI key, a found title's look is [tuned by AI](#ai-tuning-optional): the box under the title
   says what changed and why, or why the AI wasn't used. Clicking the look's chip goes back to the plain genre look.
-  The app reads the key from `.env` next to its settings file, and during development also from the `.env` next to
-  the CLI's config.
+  Use **AI setup** below title search to save your API key before the demo.
 - **Brightness setting** on Home runs from 10% to 150%. At 100%, the look runs as designed. A setting of 150%
   gives 1.5× the intended brightness, up to the bulb's 100% maximum. Horror can reach about 23%, 45%, or 68%
   at settings of 50%, 100%, or 150%. The control shows your setting separately from the bulb's maximum and saves
@@ -310,12 +309,18 @@ AI:     Gemini (gemini-3.5-flash-lite): dimmer, softer. "..."
 Look:   horror look, tuned by AI (brightness up to 35%, white 6500 K, hue leaning to 220°)
 ```
 
-1. Put a key in a git-ignored `.env` next to `ambientlight.config.json`: `GEMINI_API_KEY=...`
-   ([Google AI Studio](https://aistudio.google.com/apikey)) or `GROQ_API_KEY=...` ([Groq](https://console.groq.com/keys)).
-   If both are set, Gemini is used. The desktop app reads `%APPDATA%\AmbientLight\.env`, and during development also
-   the CLI's `.env`. A variable that is already set (also to an empty value) wins.
-2. Use a title as usual (`--film`, `--series`, `--game`, or the desktop app's title box). `--no-ai` keeps the genre
-   look.
+Get your own key from [Google AI Studio](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys).
+
+- **Windows app.** Open **Look → AI setup**, choose Gemini or Groq, enter the key, and select **Save key**. Search for
+  a title to tune its look. The key is encrypted for your Windows account and is available after restarting the app.
+  Use **AI setup** to replace or remove it. If both keys are saved, title search uses Gemini.
+- **Android.** From a title's **Preview**, open **Tune with AI**, choose a provider, and save the key. Select
+  **Tune with Gemini** or **Tune with Groq** and compare the looks before applying one. [Android setup](apps/android/README.md#find-a-look-by-title)
+- **CLI.** Put `GEMINI_API_KEY=...` or `GROQ_API_KEY=...` in a git-ignored `.env` beside `ambientlight.config.json` and
+  use `--film`, `--series`, or `--game`. Use `--no-ai` for the genre look. Windows title search also uses the
+  environment and `%APPDATA%\AmbientLight\.env` when no key is saved. A variable already set takes precedence over
+  the file. If both keys are configured in the environment, Gemini takes precedence. During development the
+  desktop app also reads the CLI's `.env`.
 
 - **Fallback:** without a key, when the source has no summary, or when the AI fails or answers outside the steps, the
   genre look is used, and the reason is shown. The AI gets at most 10 s.

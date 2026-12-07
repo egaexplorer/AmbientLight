@@ -6,21 +6,20 @@ import {
   type AppConfig,
   broadcastAddresses,
   CONFIG_FILE_NAME,
-  createLookTuner,
   createNodeUdpSocket,
   errorMessage,
   findConfigFile,
   GdiCapturer,
   loadConfigFile,
   loadEnvFileIn,
-  type LookTuner,
   lookForTitle,
   saveConfigFile,
   UserError,
 } from "@ambientlight/node";
-import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent, shell } from "electron";
+import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent, safeStorage, shell } from "electron";
 import appIcon from "../../assets/app.ico?asset";
 import { CHANNELS } from "../shared/api";
+import { aiKeys } from "./ai-keys";
 import { AppController, type Platform } from "./controller";
 import { findBardiIp } from "./bardi-discovery";
 import { bardiSettings } from "./bardi-settings";
@@ -52,16 +51,15 @@ function loadConfig(file: string): AppConfig {
 }
 
 /**
- * The AI that tunes a title's look, from a key in `.env`: next to the app's config, or in development also next to the
- * CLI's config (the repository root). A variable that is already set wins. `undefined` without a key.
+ * Load the legacy AI settings from `.env` next to the app's config and, in development, next to the CLI's config.
+ * A variable that is already set wins.
  */
-function createTuner(file: string): LookTuner | undefined {
+function loadAiEnv(file: string): void {
   loadEnvFileIn(path.dirname(file));
   if (!app.isPackaged) {
     const cliConfig = findConfigFile(process.env.INIT_CWD ?? process.cwd());
     if (cliConfig) loadEnvFileIn(path.dirname(cliConfig));
   }
-  return createLookTuner(process.env);
 }
 
 /** The C# source of the capture helper: next to the app when installed, in packages/node during development. */
@@ -71,8 +69,7 @@ function helperSource(): string {
     : path.resolve(app.getAppPath(), "../../packages/node/native/gdi-capture.cs");
 }
 
-function createPlatform(file: string): Platform {
-  const tuner = createTuner(file);
+function createPlatform(file: string, keys: ReturnType<typeof aiKeys>): Platform {
   return {
     loadConfig: () => loadConfig(file),
     saveConfig: (config) => saveConfigFile(file, config),
@@ -88,7 +85,7 @@ function createPlatform(file: string): Platform {
       });
     },
     broadcastAddresses: () => broadcastAddresses(),
-    lookForTitle: (kind, title) => lookForTitle(kind, title, fetch, undefined, tuner),
+    lookForTitle: (kind, title) => lookForTitle(kind, title, fetch, undefined, keys.tuner()),
     now: () => performance.now(),
   };
 }
@@ -132,9 +129,12 @@ function createWindow(): BrowserWindow {
 }
 
 /** Registers one IPC handler. User-facing errors keep their message; others are logged and summarized. */
-function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Promise<R> | R): void {
-  ipcMain.handle(channel, async (_event: IpcMainInvokeEvent, ...args: unknown[]) => {
+function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Promise<R> | R, mainWindowOnly = false): void {
+  ipcMain.handle(channel, async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     try {
+      if (mainWindowOnly && (event.sender !== window?.webContents || event.senderFrame?.parent !== null)) {
+        throw new UserError("Open AI setup in the main window.");
+      }
       return await fn(...(args as A));
     } catch (error) {
       if (!(error instanceof UserError)) console.error(error);
@@ -143,13 +143,15 @@ function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Pro
   });
 }
 
-function registerIpc(controller: AppController, shortcuts: GlobalShortcuts): void {
+function registerIpc(controller: AppController, shortcuts: GlobalShortcuts, keys: ReturnType<typeof aiKeys>): void {
   handle(CHANNELS.getState, () => controller.getState());
   handle(CHANNELS.discover, () => controller.discover());
   handle(CHANNELS.identify, (ip: unknown) => controller.identify(checkIp(ip)));
   handle(CHANNELS.setBulbs, (ips: unknown) => controller.setBulbs(checkBulbList(ips)));
   handle(CHANNELS.setBardi, (setup: unknown) => controller.setBardi(checkBardiSetup(setup)));
   handle(CHANNELS.findBardiIp, (deviceId: unknown) => findBardiIp(checkBardiDeviceId(deviceId)));
+  handle(CHANNELS.getAiKeyStatus, keys.status, true);
+  handle(CHANNELS.setAiKey, keys.save, true);
   handle(CHANNELS.findTitle, (kind: unknown, title: unknown) => controller.findTitle(checkTitleKind(kind), checkTitle(title)));
   handle(CHANNELS.setLook, (look: unknown) => controller.setLook(checkLook(look)));
   handle(CHANNELS.setBrightness, (value: unknown) => controller.setBrightness(checkBrightness(value)));
@@ -181,7 +183,9 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     const file = configPath();
-    const controller = new AppController(createPlatform(file), {
+    loadAiEnv(file);
+    const keys = aiKeys(path.join(app.getPath("userData"), "ai-keys"), process.env, safeStorage);
+    const controller = new AppController(createPlatform(file, keys), {
       state: (state) => window?.webContents.send(CHANNELS.state, state),
       frame: (frame) => window?.webContents.send(CHANNELS.frame, frame),
       // Like `sync -v`: every frame in the terminal that started the app.
@@ -198,7 +202,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     shortcuts.apply();
 
-    registerIpc(controller, shortcuts);
+    registerIpc(controller, shortcuts, keys);
     window = createWindow();
     window.on("closed", () => {
       window = undefined;
@@ -215,7 +219,8 @@ if (!app.requestSingleInstanceLock()) {
       controller
         .shutdown()
         .catch((error: unknown) => console.error(error))
-        .finally(() => app.exit(0));
+        // Let Chromium persist the Windows encryption key on a normal shutdown.
+        .finally(() => app.quit());
     });
   });
 

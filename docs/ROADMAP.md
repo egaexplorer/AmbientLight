@@ -154,6 +154,9 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
             popup shows over a borderless game and the Home chips follow; close the window and check the app quits
 - [x] Portable Windows build (2026-12-06). `npm run desktop:package` produces a double-clickable exe in an app
       folder and a ZIP. See [desktop setup](DEVELOPMENT.md#the-desktop-app).
+- [x] Save Gemini and Groq keys in the Windows Look card with encrypted local storage (2026-12-08). The owner
+      approved the Windows UI. All 289 tests passed, and a native Windows check saved, reopened, used and removed a
+      test key across two Electron processes. [Setup](../README.md#ai-tuning-optional)
 - [ ] **MVP by 2026-12-10.** Setup wizard, Bulbs page with check report and power, Tuning page that applies live,
       display picker, tray (close to tray, start with Windows; it also keeps the keyboard shortcuts working with
       the window closed), Diagnostics, About with data credits, CLI `sync` on `SyncSession`, NSIS installer.
@@ -263,9 +266,9 @@ Picked on 2026-11-22 as the core feature. Priority: the core working, with a wri
       those three controls, CLI and desktop app, reason in English. `--no-ai`, cached per title
       ([ARCHITECTURE.md](ARCHITECTURE.md), decision 17). Tested with fakes; live summaries checked for Agak Laen
       (842 characters), Pengabdi Setan, DreadOut and Wednesday (TVmaze)
-- [ ] A real AI answer: no key was set yet (`.env` had empty `GEMINI_API_KEY` and `GROQ_API_KEY`), so the model id
-      (`gemini-3.5-flash-lite`), the string-enum schema and the prompt are unproven. Check the model list with the key,
-      then try Pengabdi Setan, Agak Laen, a romance and DreadOut, and judge whether the steps and reasons fit
+- [ ] Verify a live AI answer. Use a valid key to check the configured model (`gemini-3.5-flash-lite` for Gemini)
+      and the app's string-enum schema. Try Pengabdi Setan, Agak Laen, a romance and DreadOut and judge whether the
+      steps and reasons fit. [Test procedure](DEVELOPMENT.md#testing-ai-look-tuning)
 - [ ] Judge a tuned look against its genre look on the real bulb (are ±10 points of brightness and 800 K visible?)
 - [ ] Later: let the AI pick the genre when the rules find none (e.g. Petualangan Sherina, "komedi musikal" only in
       its Indonesian summary; Ada Apa Dengan Cinta 2, only "2016 Indonesian teen film"), within the eight looks

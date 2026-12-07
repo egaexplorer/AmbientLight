@@ -77,6 +77,9 @@ The Home screen and the Find bulbs dialog (`apps/desktop/src/renderer`), as in t
   by AI", then the changes in bold ("Dimmer, softer"), the AI's reason in quotes and the model in muted text. When a
   key is set but the AI wasn't used, a muted line says why ("AI not used, so the genre look stays: …"). The chip of
   the look stays selected; clicking it goes back to the plain genre look.
+- **AI setup** below the title search lets the user save, replace or remove a Gemini or Groq key. The collapsed row
+  shows the provider in use and indicates when it comes from the environment. The app clears the masked input after
+  submission and uses the saved credentials on the next title search.
 - **Keyboard shortcuts** (added 2026-11-26, not in the wireframe yet): the user asked to change the look without
   bringing the app forward. The user chose:
   - next/previous plus one key per look;

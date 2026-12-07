@@ -30,7 +30,7 @@ Carry over local commits and uncommitted changes separately. Commit and push onl
 | Files | Where to find them |
 | --- | --- |
 | CLI bulb addresses and calibration | `ambientlight.config.json` in the repo root. You can recreate it from `ambientlight.config.example.json`. |
-| AI credentials | `.env` next to the CLI or desktop config, if configured. Transfer it privately and keep it out of git. |
+| AI credentials | Re-enter encrypted Windows credentials in **AI setup** on the new PC. If you use a local `.env` next to the CLI or desktop config, transfer it privately and keep it out of Git. |
 | Desktop settings | `%APPDATA%\AmbientLight\ambientlight.config.json`. Optional. If absent, the first launch copies the CLI config when available. |
 | Cached titles and AI answers | `%LOCALAPPDATA%\AmbientLight\titles`. Optional. Copy it to reuse previous lookups offline. |
 | Hackathon write-up, video script, footage and editing tools | Private sibling folder `../AmbientLight-hackathon/`. Copy the folder separately and use its own runbook. |
@@ -273,7 +273,14 @@ npm run state                                          # did Stop restore the bu
 ## Testing AI look tuning
 
 - Tests use a fake `LookTuner` or an injected `fetch`, so they need no network, key or quota.
-- A live answer needs a key in `.env` next to `ambientlight.config.json` (see the README). Never print it: check that
+- On Windows, save a key in **Look → AI setup**, fully quit and reopen the same build, and search for a previously
+  untuned title. The main process uses Electron's `safeStorage` and keeps one encrypted file per provider in
+  `%APPDATA%\AmbientLight\ai-keys`, outside the portable build. Save the key under the Windows account that will run
+  the demo.
+- After restoring the bulbs on quit, the app resumes Electron's normal shutdown so Chromium writes its Windows
+  encryption state. A windowless test on Electron 45.5.0 reloaded a saved key in a second process after normal quit
+  and reproduced the failure when using `app.exit()` on a fresh profile. [Electron issue](https://github.com/electron/electron/issues/55978)
+- For a CLI live test, configure the key in `.env` next to `ambientlight.config.json` (see the README). Check that
   it's set with `grep -c "^GEMINI_API_KEY=." .env` (1 = set). To see which models the key may use, `GET
   https://generativelanguage.googleapis.com/v1beta/openai/models` with the key as a bearer token.
 - Try it without the real bulb: `npm run once -- --film "Pengabdi Setan" --bulb 127.0.0.1`; the `AI:` line shows the
