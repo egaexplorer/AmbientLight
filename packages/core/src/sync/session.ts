@@ -1,15 +1,13 @@
 import { type Clock, systemClock } from "../platform/timers.js";
-import type { WizLight } from "../wiz/light.js";
-import { pilotToRestoreParams, type SetPilotParams } from "../wiz/protocol.js";
 import { type FrameReport, SyncEngine, type SyncOptions } from "./engine.js";
-import type { ScreenCapturer } from "./types.js";
+import type { ScreenCapturer, SessionLight } from "./types.js";
 
 /** `idle` → `starting` → `running` → `stopping` → `idle`. */
 export type SessionState = "idle" | "starting" | "running" | "stopping";
 
 export interface SyncSessionOptions {
   capturer: ScreenCapturer;
-  lights: readonly WizLight[];
+  lights: readonly SessionLight[];
   sync?: Partial<SyncOptions>;
   /** Read each bulb's state before syncing and put it back on `stop()`. Default true. */
   restoreOnExit?: boolean;
@@ -35,14 +33,14 @@ export interface StopResult {
  * The capturer belongs to the caller, who closes it.
  */
 export class SyncSession {
-  private readonly lights: readonly WizLight[];
+  private readonly lights: readonly SessionLight[];
   private readonly events: SyncSessionEvents;
   private readonly restoreOnExit: boolean;
   private readonly clock: Clock;
   private capturer: ScreenCapturer;
   private sync: Partial<SyncOptions>;
   private engine: SyncEngine | undefined;
-  private saved: Array<{ light: WizLight; params: SetPilotParams }> = [];
+  private saved: Array<{ host: string; restore: () => Promise<void> }> = [];
   private current: SessionState = "idle";
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -72,10 +70,10 @@ export class SyncSession {
       this.saved = [];
       try {
         if (this.restoreOnExit) {
-          const states = await Promise.allSettled(this.lights.map((light) => light.getPilot()));
+          const states = await Promise.allSettled(this.lights.map(async (light) => light.captureRestore()));
           states.forEach((result, i) => {
             const light = this.lights[i]!;
-            if (result.status === "fulfilled") this.saved.push({ light, params: pilotToRestoreParams(result.value) });
+            if (result.status === "fulfilled") this.saved.push({ host: light.host, restore: result.value });
             else this.events.onRestoreUnavailable?.(light.host, result.reason);
           });
         }
@@ -83,6 +81,7 @@ export class SyncSession {
         this.engine.start();
       } catch (error) {
         this.engine = undefined;
+        await this.releaseLights();
         this.setState("idle");
         throw error;
       }
@@ -113,15 +112,21 @@ export class SyncSession {
       await this.engine?.stop();
       this.engine = undefined;
       const restored: string[] = [];
-      const results = await Promise.allSettled(this.saved.map(({ light, params }) => light.setPilot(params)));
+      const results = await Promise.allSettled(this.saved.map(async ({ restore }) => restore()));
       results.forEach((result, i) => {
-        if (result.status === "fulfilled") restored.push(this.saved[i]!.light.host);
+        if (result.status === "fulfilled") restored.push(this.saved[i]!.host);
         else this.events.onError?.(result.reason);
       });
+      await this.releaseLights();
       this.saved = [];
       this.setState("idle");
       return { restored };
     });
+  }
+
+  private async releaseLights(): Promise<void> {
+    const results = await Promise.allSettled(this.lights.map(async (light) => light.close?.()));
+    for (const result of results) if (result.status === "rejected") this.events.onError?.(result.reason);
   }
 
   private createEngine(): SyncEngine {

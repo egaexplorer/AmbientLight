@@ -1,12 +1,13 @@
 import type { WizColor } from "../color/types.js";
 import { clearTimer, setTimer, type TimerHandle } from "../platform/timers.js";
-import type { ColorSink } from "../sync/types.js";
+import type { SessionLight } from "../sync/types.js";
 import { WIZ_PORT } from "./constants.js";
 import type { ModelConfig, SystemConfig } from "./device.js";
 import {
   encodeMessage,
   type PilotState,
   parseResponse,
+  pilotToRestoreParams,
   setPilotMessage,
   type SetPilotParams,
   type WizResponse,
@@ -64,7 +65,7 @@ function resultOf(host: string, response: WizResponse): Record<string, unknown> 
 }
 
 /** One WiZ bulb, addressed by IP over a shared UDP socket. */
-export class WizLight implements ColorSink {
+export class WizLight implements SessionLight {
   readonly host: string;
   private readonly socket: UdpSocket;
   private readonly port: number;
@@ -82,6 +83,11 @@ export class WizLight implements ColorSink {
   /** Fire-and-forget `setPilot` (UDP; the bulb's acknowledgement is not awaited). */
   setPilot(params: SetPilotParams): Promise<void> {
     return this.socket.send(setPilotMessage(params), this.port, this.host);
+  }
+
+  async captureRestore(): Promise<() => Promise<void>> {
+    const params = pilotToRestoreParams(await this.getPilot());
+    return () => this.setPilot(params);
   }
 
   /**

@@ -22,11 +22,13 @@ import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent, shell } from "ele
 import appIcon from "../../assets/app.ico?asset";
 import { CHANNELS } from "../shared/api";
 import { AppController, type Platform } from "./controller";
+import { findBardiIp } from "./bardi-discovery";
+import { bardiSettings } from "./bardi-settings";
 import { frameLogLine } from "./frame-view";
 import { Overlay } from "./overlay";
 import { GlobalShortcuts } from "./shortcut-keys";
 import { ShortcutActions, SHORTCUTS_FILE_NAME } from "./shortcuts";
-import { checkBrightness, checkBulbList, checkIp, checkLook, checkTitle, checkTitleKind } from "./validate";
+import { checkBardiDeviceId, checkBardiSetup, checkBrightness, checkBulbList, checkIp, checkLook, checkTitle, checkTitleKind } from "./validate";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const preloadPath = path.join(here, "../preload/index.cjs");
@@ -74,6 +76,7 @@ function createPlatform(file: string): Platform {
   return {
     loadConfig: () => loadConfig(file),
     saveConfig: (config) => saveConfigFile(file, config),
+    bardi: bardiSettings(path.join(path.dirname(file), "bardi-bulb.json")),
     createSocket: (options) => createNodeUdpSocket(options),
     createCapturer: (config) => {
       if (process.platform !== "win32") throw new UserError("Screen capture in the desktop app needs Windows.");
@@ -145,6 +148,8 @@ function registerIpc(controller: AppController, shortcuts: GlobalShortcuts): voi
   handle(CHANNELS.discover, () => controller.discover());
   handle(CHANNELS.identify, (ip: unknown) => controller.identify(checkIp(ip)));
   handle(CHANNELS.setBulbs, (ips: unknown) => controller.setBulbs(checkBulbList(ips)));
+  handle(CHANNELS.setBardi, (setup: unknown) => controller.setBardi(checkBardiSetup(setup)));
+  handle(CHANNELS.findBardiIp, (deviceId: unknown) => findBardiIp(checkBardiDeviceId(deviceId)));
   handle(CHANNELS.findTitle, (kind: unknown, title: unknown) => controller.findTitle(checkTitleKind(kind), checkTitle(title)));
   handle(CHANNELS.setLook, (look: unknown) => controller.setLook(checkLook(look)));
   handle(CHANNELS.setBrightness, (value: unknown) => controller.setBrightness(checkBrightness(value)));

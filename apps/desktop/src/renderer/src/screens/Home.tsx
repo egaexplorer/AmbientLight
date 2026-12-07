@@ -77,6 +77,8 @@ export function Home({
   }
 
   const problem = actionError ?? state?.error ?? null;
+  const bulbs = (state?.bulbs ?? []).map((ip) => ({ ip, label: ip }));
+  if (state?.bardiIp) bulbs.push({ ip: state.bardiIp, label: `BARDI · ${state.bardiIp}` });
 
   return (
     <>
@@ -107,7 +109,7 @@ export function Home({
             {running ? "Stop sync" : sync === "starting" ? "Starting…" : sync === "stopping" ? "Stopping…" : "Start sync"}
           </button>
           <span className="text-[13px] text-muted">
-            Primary display to {state?.bulbs.length ?? 0} bulb{state?.bulbs.length === 1 ? "" : "s"}
+            Primary display to {bulbs.length} bulb{bulbs.length === 1 ? "" : "s"}
           </span>
         </div>
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3.5">
@@ -136,11 +138,11 @@ export function Home({
 
       <Card label="Bulbs" className="flex flex-wrap items-center gap-3.5 py-[18px]">
         <h2 className="m-0 text-[15px] font-semibold">Bulbs</h2>
-        {state?.bulbs.length ? (
-          state.bulbs.map((ip) => (
+        {bulbs.length ? (
+          bulbs.map(({ ip, label }) => (
             <span key={ip} className="inline-flex items-center gap-2 rounded-full border border-[#2e3036] bg-control px-3 py-2 text-[13px] tabular-nums">
               <span aria-hidden="true" className="size-3 rounded-full border border-control-line" style={{ background: live?.bulb ?? "#1e2024" }} />
-              {ip}
+              {label}
             </span>
           ))
         ) : (

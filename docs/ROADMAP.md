@@ -403,30 +403,55 @@ Ruled out:
 | TheSportsDB goal lights | Live scores are paid only |
 | Met and Art Institute of Chicago paintings | Images or API answered scripts with a bot check |
 
-## Backlog: Bardi / Tuya Wi-Fi bulbs (side project)
+## BARDI / Tuya Wi-Fi bulbs (Windows pilot)
 
-For after Phase 4; no code yet. Bardi bulbs are rebranded Tuya devices. Both routes below add a new `ColorSink`
-next to `WizLight`, so `SyncEngine` and `calibrate` don't change.
+The Windows pilot starts with a PC LAN test, then adds the bulb to Desktop Light Sync if the response is fast
+enough. On 6 December 2026, the user confirmed that one BARDI 12W Wi-Fi RGBWW bulb paired directly in SmartLife
+and appeared in the linked Tuya project after selecting the Singapore data center. The PC confirmed Tuya 3.5
+and authenticated LAN reads of data points 20–26 and 34. TCP 6668 was intermittent, and Windows reported the
+bulb as unreachable on the local Wi-Fi interface during timeouts. After one wall power cycle, three complete
+state reads succeeded in 366, 110, and 108 ms on one connection. A follow-up test wrote data points 24 (HSV color)
+and 21 (`colour` mode) separately. The bulb reported red, green, and blue at HSV value 350/1000. Green and blue
+write plus readback took 235 and 295 ms. All five starting settings matched after restoring cool white at full
+brightness. In a repeat with a three-second hold per color, the user saw red, green, and blue. LAN readback
+confirmed all three colors and restoration of all five settings. Green and blue write plus readback took
+178 and 220 ms on that run. The existing `ColorSink` interface connects a different bulb protocol to `SyncEngine`.
+
+The LAN test also sent Tuya's [live adjustment command (`control_data`, DP 28)](https://developer.tuya.com/en/docs/iot/product-function-definition?id=K9s9rhj576ypf#dp28-real-time-adjustment)
+over one persistent connection in `colour` mode at HSV value 350/1000. The bulb acknowledged every update in
+four-second sweeps at 2, 5, and 10 updates per second (8, 20, and 40 commands). Median acknowledgments were
+58, 68, and 64 ms. The first run waited after each empty acknowledgment until the three-second socket timeout.
+Disabling TinyTuya's extra receive retry measured acknowledgment times directly. The stored HSV value was
+unchanged during the sweep, and readback confirmed restoration of all five starting settings afterward.
+A repeat acknowledged 8/8 writes at 2/s, 20/20 at 5/s, and 39/39 at a target of 10/s. The sender skipped one
+scheduled update while a previous write was in flight, so the fastest repeat delivered about 9.6 writes per
+second. The user confirmed the visible result was good enough for screen sync and found WiZ smoother.
 
 **Route A: stock firmware, Tuya local protocol (no jailbreak)**
 
-- [ ] Get the device id and local key. The Tuya IoT platform can't link the Bardi app, so re-pair the bulb in the
-      Smart Life app, link that account to a Tuya IoT cloud project, and run `tinytuya wizard`. Re-pairing changes
-      the key.
-- [ ] `TuyaLight` in `packages/core/src/tuya/`: TCP port 6668. Protocol 3.1/3.3 uses AES-128-ECB + CRC32, 3.4 adds
-      session-key negotiation + HMAC-SHA256, and 3.5 uses AES-GCM with `0x6699` frames. Send a heartbeat about
-      every 10 s, reconnect when the connection drops, and send only the newest color while a write is in flight.
-      TCP and crypto must be injected interfaces like `UdpSocket` (the core can't import `node:net`/`node:crypto`).
-      This shares the injected-crypto work with the WiZ `signingKey` item.
-- [ ] Map `WizColor` to data points (DPs). Newer ("v2") lights use 20 on/off, 21 mode (`white`/`colour`),
+- [x] Link the SmartLife account to a [Tuya Smart Home project](https://developer.tuya.com/en/docs/iot/link-devices?id=Ka471nu1sfmkl)
+      and retrieve the device ID and LAN key through [Query Device Details](https://developer.tuya.com/en/docs/cloud/3829469013?id=Kcp2l2v9wma0m).
+      Keep the local key out of logs and source control. Re-pairing changes the key.
+      If Devices shows an access error, check the data center selector. Tuya labels China `AY` and Singapore `SG`.
+      Add the center that serves the SmartLife account under **Overview → Edit**, then select it under **Devices**.
+      Tuya currently lists Singapore for Indonesia and Western America as its previous center. See
+      [Tuya's region and troubleshooting steps](https://developer.tuya.com/en/docs/iot/Home_Assistant_Integration?id=Kamcjcbvk2mu8)
+      and [the data center map](https://developer.tuya.com/en/docs/iot/oem-app-data-center-distributed?id=Kafi0ku9l07qb).
+- [x] Add the Tuya 3.5 `ColorSink` in the Desktop main process. It uses authenticated AES-GCM frames on TCP
+      6668, reconnects after errors, and keeps the newest pending color at up to 5 updates per second. It
+      reuses the existing engine's periodic updates on static frames.
+- [x] Map `WizColor` to data points (DPs). The tested 12W bulb uses 20 on/off, 21 mode (`white`/`colour`),
       22 brightness 10–1000, 23 white temperature 0–1000, and 24 color `HHHHSSSSVVVV` (hue 0–360, saturation and
-      value 0–1000). For sync, try 28 `control_data` or 27 `music_data`: the bulb doesn't save these and changes
-      color instantly. Older ("v1") lights use DPs 1–5. Read the bulb's DP list first, because it varies.
-- [ ] Restore on exit: read the DPs (`DP_QUERY`) before syncing and write them back afterwards.
-- [ ] Config: a `bulbs` entry can also be an object, e.g.
-      `{ "type": "tuya", "host", "id", "key", "version" }`. Plain IP strings stay WiZ.
-- Expect about 5–10 updates per second. A bulb may accept only one local connection, so close the app while
-  syncing.
+      value 0–1000). Light Sync uses send-only 28 `control_data` with HSV or tunable white fields.
+- [x] Capture the original state before syncing and restore it on Stop or quit after pending writes have cleared.
+- [x] Keep WiZ IP entries working. Store the Tuya device details separately from its local key, which is protected
+      by Electron's Windows-backed `safeStorage` in the main process.
+- [x] Find the bulb's current local IP by its Device ID over Tuya 3.5 LAN discovery. This also works after a
+      router assigns a different IP. The app found the pilot bulb in a live check. Later attempts in both the
+      app and TinyTuya received no reply, so setup still accepts the router's listed address manually.
+      Re-pairing requires the current key from Tuya.
+- [ ] Run a longer screen-driven session and repeat with the bulb's internet access blocked. Close SmartLife
+      during local tests if it is holding the bulb's connection.
 - Protocol references (MIT; clone them into `AmbientLight-references` when work starts):
   `jasonacox/tinytuya` (3.1–3.5) and `codetheweb/tuyapi` (Node.js; 3.5 since 7.7.0).
 

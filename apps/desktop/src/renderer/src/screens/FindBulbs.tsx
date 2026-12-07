@@ -1,10 +1,11 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import type { BulbInfo } from "../../../shared/api";
+import type { BardiSetup, BulbInfo } from "../../../shared/api";
 import { api } from "../api";
 import { Button, CloseIcon } from "../components/ui";
 import { macText } from "../model/format";
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const INPUT = "h-11 min-w-0 rounded-[9px] border border-field-line bg-field px-3.5 text-sm text-ink placeholder:text-[#7d8089]";
 
 interface Row extends BulbInfo {
   /** Configured, but didn't answer this search. */
@@ -18,7 +19,13 @@ function mergeRows(found: BulbInfo[], configured: string[]): Row[] {
   return rows;
 }
 
-export function FindBulbsDialog({ configured, onClose }: { configured: string[]; onClose(): void }) {
+export function FindBulbsDialog({ configured, bardiIp, bardiDeviceId, syncing, onClose }: {
+  configured: string[];
+  bardiIp: string | undefined;
+  bardiDeviceId: string | undefined;
+  syncing: boolean;
+  onClose(): void;
+}) {
   const [rows, setRows] = useState<Row[]>(() => configured.map((ip) => ({ ip, silent: true })));
   const [selected, setSelected] = useState<Set<string>>(() => new Set(configured));
   const [searching, setSearching] = useState(false);
@@ -27,6 +34,9 @@ export function FindBulbsDialog({ configured, onClose }: { configured: string[];
   const [manual, setManual] = useState("");
   const [manualError, setManualError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [bardiStatus, setBardiStatus] = useState("");
+  const [savingBardi, setSavingBardi] = useState(false);
+  const [findingBardi, setFindingBardi] = useState(false);
 
   const search = useCallback(async () => {
     setSearching(true);
@@ -99,6 +109,52 @@ export function FindBulbsDialog({ configured, onClose }: { configured: string[];
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
       setSaving(false);
+    }
+  }
+
+  async function saveBardi(setup: BardiSetup | null) {
+    setSavingBardi(true);
+    setBardiStatus(setup ? "Checking connection…" : "Removing bulb…");
+    try {
+      await api.setBardi(setup);
+      setBardiStatus(setup ? "BARDI bulb connected and saved." : "BARDI bulb removed.");
+    } catch (error) {
+      setBardiStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSavingBardi(false);
+    }
+  }
+
+  function submitBardi(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const setup = { ip: String(values.get("ip")), deviceId: String(values.get("deviceId")), localKey: String(values.get("localKey")) };
+    const keyField = form.elements.namedItem("localKey");
+    if (keyField instanceof HTMLInputElement) keyField.value = "";
+    void saveBardi(setup);
+  }
+
+  async function searchBardi(form: HTMLFormElement | null) {
+    if (!form) return;
+    const id = form.elements.namedItem("deviceId");
+    const address = form.elements.namedItem("ip");
+    if (!(id instanceof HTMLInputElement) || !(address instanceof HTMLInputElement)) return;
+    if (!id.value.trim()) {
+      setBardiStatus("Enter the bulb’s Tuya Device ID first.");
+      id.focus();
+      return;
+    }
+    setFindingBardi(true);
+    setBardiStatus("Looking for the BARDI bulb…");
+    try {
+      const ip = await api.findBardiIp(id.value);
+      if (ip) address.value = ip;
+      setBardiStatus(ip ? `Found the bulb at ${ip}.` : "The bulb didn’t reply. Check that it is powered and on the same local network.");
+    } catch (error) {
+      setBardiStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      setFindingBardi(false);
     }
   }
 
@@ -187,7 +243,7 @@ export function FindBulbsDialog({ configured, onClose }: { configured: string[];
         <form onSubmit={add} className="flex flex-wrap items-end gap-2.5">
           <div className="flex flex-[1_1_220px] flex-col gap-1.5">
             <label htmlFor="ip-in" className="text-xs text-muted">
-              Or add a bulb by IP address
+              Or add a WiZ bulb by IP address
             </label>
             <input
               id="ip-in"
@@ -196,7 +252,7 @@ export function FindBulbsDialog({ configured, onClose }: { configured: string[];
               value={manual}
               onChange={(e) => setManual(e.target.value)}
               placeholder="192.168.1.50"
-              className="h-11 rounded-[9px] border border-field-line bg-field px-3.5 text-sm text-ink placeholder:text-[#7d8089]"
+              className={INPUT}
             />
           </div>
           <Button type="submit">Add</Button>
@@ -207,12 +263,43 @@ export function FindBulbsDialog({ configured, onClose }: { configured: string[];
           )}
         </form>
 
+        <details className="rounded-xl border border-line px-4 py-3">
+          <summary className="cursor-pointer py-1 text-sm font-semibold">BARDI Wi-Fi {bardiIp ? `· ${bardiIp}` : ""}</summary>
+          <form onSubmit={submitBardi} autoComplete="off" className="mt-3 flex flex-col gap-3">
+            <p className="m-0 text-[13px] text-muted">Set up a BARDI 12W RGBWW bulb using its local address and Tuya device details.</p>
+            <fieldset disabled={syncing || saving || savingBardi || findingBardi} className="m-0 grid min-w-0 grid-cols-2 gap-2.5 border-0 p-0">
+              <label className="col-span-2 flex min-w-0 flex-col gap-1 text-xs text-muted">
+                Tuya Device ID
+                <input name="deviceId" required className={INPUT} defaultValue={bardiDeviceId} />
+              </label>
+              <div className="col-span-2 flex items-end gap-2.5">
+                <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted">
+                  Local IP address
+                  <input name="ip" inputMode="decimal" required className={INPUT} defaultValue={bardiIp} placeholder="192.168.1.50" />
+                </label>
+                <Button onClick={(event) => void searchBardi(event.currentTarget.form)}>
+                  {findingBardi ? "Finding IP…" : "Find IP"}
+                </Button>
+              </div>
+              <label className="col-span-2 flex min-w-0 flex-col gap-1 text-xs text-muted">
+                Local key
+                <input name="localKey" type="password" autoComplete="new-password" required className={INPUT} />
+              </label>
+              <div className="col-span-2 flex flex-wrap justify-end gap-2">
+                {bardiIp && <Button variant="ghost" onClick={() => void saveBardi(null)}>Remove BARDI</Button>}
+                <Button type="submit">Test and save BARDI</Button>
+              </div>
+            </fieldset>
+            {(syncing || bardiStatus) && <p role="status" className="m-0 text-[13px] text-soft">{syncing ? "Stop sync to change BARDI setup." : bardiStatus}</p>}
+          </form>
+        </details>
+
         <footer className="flex flex-wrap justify-end gap-2.5 border-t border-line pt-4">
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={() => void save()} disabled={saving}>
-            {count === 1 ? "Use 1 bulb" : `Use ${count} bulbs`}
+          <Button variant="primary" onClick={() => void save()} disabled={saving || savingBardi || findingBardi}>
+            {count === 1 ? "Use 1 WiZ bulb" : `Use ${count} WiZ bulbs`}
           </Button>
         </footer>
       </section>

@@ -131,7 +131,7 @@ export {
 } from "./weather/rain.js";
 
 // Sync loop
-export type { ColorSink, ScreenCapturer } from "./sync/types.js";
+export type { ColorSink, ScreenCapturer, SessionLight } from "./sync/types.js";
 export {
   DEFAULT_SYNC_OPTIONS,
   type FrameReport,

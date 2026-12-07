@@ -34,8 +34,10 @@ export interface BulbInfo {
 }
 
 export interface AppState {
-  /** Configured bulb IPs. */
+  /** Configured WiZ bulb IPs. */
   bulbs: string[];
+  bardiIp?: string;
+  bardiDeviceId?: string;
   sync: SessionState;
   look: LookChoice | null;
   /** The latest problem worth showing (capture, network), or null. */
@@ -46,6 +48,13 @@ export interface AppState {
   brightness: number;
   /** The bulb's top brightness in % that the setting gives with the current look, rounded. */
   brightnessCap: number;
+}
+
+/** Used only when adding a bulb. The local key never appears in AppState. */
+export interface BardiSetup {
+  ip: string;
+  deviceId: string;
+  localKey: string;
 }
 
 /** One live update for the Home screen (about 10 a second while syncing). */
@@ -129,6 +138,8 @@ export interface AmbientApi {
   discover(): Promise<DiscoverResult>;
   identify(ip: string): Promise<IdentifyOutcome>;
   setBulbs(ips: string[]): Promise<AppState>;
+  setBardi(setup: BardiSetup | null): Promise<AppState>;
+  findBardiIp(deviceId: string): Promise<string | null>;
   findTitle(kind: TitleKind, title: string): Promise<TitleResult>;
   setLook(look: LookChoice | null): Promise<AppState>;
   /** Saves the brightness setting (10–150) and applies it while syncing. */
@@ -153,6 +164,8 @@ export const CHANNELS = {
   discover: "ambient:discover",
   identify: "ambient:identify",
   setBulbs: "ambient:set-bulbs",
+  setBardi: "ambient:set-bardi",
+  findBardiIp: "ambient:find-bardi-ip",
   findTitle: "ambient:find-title",
   setLook: "ambient:set-look",
   setBrightness: "ambient:set-brightness",
