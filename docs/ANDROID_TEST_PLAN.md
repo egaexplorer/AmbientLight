@@ -183,7 +183,9 @@ The APK was built on Windows on December 5, 2026. Its manifest reports package `
 
 ## 100% brightness baseline · 1.6.3
 
-The Windows suite, Android type-check, Gradle unit tests and release build passed. The tests cover the shared 10–150% range, Windows and Android output parity, AI tuning, CLI flags, Windows shortcuts, and settings migration. The [local APK](../apps/android/android/app/build/outputs/apk/release/app-release.apk) reports version 1.6.3, build 10. It contains the JavaScript bundle and its signature verifies. SHA-256 is `4588B913C70D6F485D030741EAE7730DB4E3F8B156973BC3E7C1A8D4C07993C3`.
+The Windows suite, Android type-check, Gradle unit tests and release build passed. The tests cover the shared 10–150% range, Windows and Android output parity, AI tuning, CLI flags, Windows shortcuts, and settings migration. The APK from that run reported version 1.6.3, build 10. It contained the JavaScript bundle and its signature verified. Its SHA-256 was `4588B913C70D6F485D030741EAE7730DB4E3F8B156973BC3E7C1A8D4C07993C3`.
+
+On December 8, 2026, the current standalone APK was uploaded to the project Drive folder. Its manifest reports `com.ambientlight` version 1.6.3, build 10. The JavaScript bundle is included, the Android debug signature verifies, and Drive reports the same SHA-256 as the uploaded file, `24AE86B523BFF8A2FBDA9B4D4A7030DB40B708C14124DB053DD85973B10953BC`. [Android 1.6.3 APK on Drive](https://drive.google.com/file/d/1dYt5oRzC-GmklJG57d7cW8PFyXqVaDwW/view?usp=drivesdk)
 
 Device verification is pending. Check that the 1.6.2 defaults migrate to 100% and a 1.6.1 Horror ceiling of 35% migrates to 78% with a bulb peak of about 35%. Relaunch and check the saved value. Try tapping and dragging both Android sliders, cancel a drag, and verify endpoint and step-button behavior with TalkBack. Compare Home and Preview with a real bulb at 50%, 100%, and 150%, then check that Stop restores the saved state. [Migration rules and expected peaks](UI_REUSE_PLAN.md#brightness-and-android-migration)
 
