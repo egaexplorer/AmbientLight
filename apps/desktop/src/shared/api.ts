@@ -4,6 +4,11 @@ import type { GameLookName, LookName, LookTuning, SessionState } from "@ambientl
 
 export type TitleKind = "film" | "series" | "game";
 
+export interface AiKeyStatus {
+  saved: string[];
+  active: { provider: string; source: "saved" | "environment" } | null;
+}
+
 /** How an AI nudged a title's look (steps −2 to +2), and why. */
 export type LookTuningView = LookTuning & {
   /** One English sentence from the AI. */
@@ -140,6 +145,8 @@ export interface AmbientApi {
   setBulbs(ips: string[]): Promise<AppState>;
   setBardi(setup: BardiSetup | null): Promise<AppState>;
   findBardiIp(deviceId: string): Promise<string | null>;
+  getAiKeyStatus(): Promise<AiKeyStatus>;
+  setAiKey(provider: string, key: string | null): Promise<AiKeyStatus>;
   findTitle(kind: TitleKind, title: string): Promise<TitleResult>;
   setLook(look: LookChoice | null): Promise<AppState>;
   /** Saves the brightness setting (10–150) and applies it while syncing. */
@@ -166,6 +173,8 @@ export const CHANNELS = {
   setBulbs: "ambient:set-bulbs",
   setBardi: "ambient:set-bardi",
   findBardiIp: "ambient:find-bardi-ip",
+  getAiKeyStatus: "ambient:get-ai-key-status",
+  setAiKey: "ambient:set-ai-key",
   findTitle: "ambient:find-title",
   setLook: "ambient:set-look",
   setBrightness: "ambient:set-brightness",

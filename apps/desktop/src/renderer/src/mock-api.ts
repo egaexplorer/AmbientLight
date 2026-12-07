@@ -1,5 +1,5 @@
-import { applyLook, DEFAULT_CALIBRATION, DESIGN_BRIGHTNESS, scaleBrightness } from "@ambientlight/core";
-import type { AmbientApi, AppState, FrameView, LookChoice, ShortcutsView } from "../../shared/api";
+import { AI_PROVIDERS, applyLook, DEFAULT_CALIBRATION, DESIGN_BRIGHTNESS, scaleBrightness } from "@ambientlight/core";
+import type { AiKeyStatus, AmbientApi, AppState, FrameView, LookChoice, ShortcutsView } from "../../shared/api";
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS } from "../../shared/shortcuts";
 import { lookOf } from "./model/looks";
 
@@ -27,6 +27,11 @@ export function createMockApi(): AmbientApi {
   const frameListeners = new Set<(f: FrameView) => void>();
   let timer: ReturnType<typeof setInterval> | undefined;
   let tick = 0;
+  const configured = new Set<string>();
+  const aiStatus = (): AiKeyStatus => {
+    const saved = AI_PROVIDERS.map(({ name }) => name).filter((name) => configured.has(name));
+    return { saved, active: saved[0] ? { provider: saved[0], source: "saved" } : null };
+  };
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const set = (patch: Partial<AppState>): AppState => {
@@ -70,24 +75,32 @@ export function createMockApi(): AmbientApi {
       return set({});
     },
     findBardiIp: async (deviceId) => deviceId.trim() ? state.bardiIp ?? "192.168.1.50" : null,
+    getAiKeyStatus: async () => aiStatus(),
+    setAiKey: async (provider, key) => {
+      if (key === null) configured.delete(provider);
+      else if (key.trim()) configured.add(provider);
+      else throw new Error("Enter a valid API key.");
+      return aiStatus();
+    },
     findTitle: async (kind, title) => {
       await wait(500);
       const source = { source: "Wikipedia (CC BY-SA 4.0)", url: "https://en.wikipedia.org/" };
       let look: LookChoice | undefined;
       if (kind !== "game" && /setan|satan/i.test(title)) {
+        const { active } = aiStatus();
         look = {
           set: "film",
           name: "horror",
           title: "Satan's Slaves",
           genres: "2017 Indonesian supernatural horror",
           ...source,
-          tuning: {
+          ...(active && { tuning: {
             brightness: -1,
             warmth: 0,
             vividness: -1,
             reason: "A family haunted in a remote house after the mother's death: darker and more muted.",
-            by: "Gemini (mock)",
-          },
+            by: `${active.provider} (mock)`,
+          } }),
         };
       } else if (kind === "game" && /dreadout/i.test(title)) {
         look = { set: "game", name: "horror", title: "DreadOut", genres: "2014 survival horror", ...source };

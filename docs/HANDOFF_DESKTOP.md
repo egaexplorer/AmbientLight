@@ -83,6 +83,10 @@ buttons call. See [Measuring the desktop app on the real bulb](DEVELOPMENT.md#me
 - Added later that day: the Brightness slider on Home (70 % = the look as designed). The user checked it on the real
   bulb, and it works.
 
+For an AI demo, save the Gemini key privately in **Look → AI setup** on the demo PC. Fully quit and reopen under the
+same Windows account. Find a title you haven't tuned before and check that the result shows Gemini and its reason.
+[AI tuning setup](../README.md#ai-tuning-optional)
+
 Still to do:
 
 1. The user clicks through once by hand: Find bulbs, Blink (watch it flash twice), type `Pengabdi Setan`, Find,

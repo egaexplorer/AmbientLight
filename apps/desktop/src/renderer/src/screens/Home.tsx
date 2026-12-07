@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { DESIGN_BRIGHTNESS, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING } from "@ambientlight/core";
 import type { AppState, FrameView, LookChoice, TitleKind } from "../../../shared/api";
 import { api } from "../api";
+import { AiSetup } from "../components/AiSetup";
 import { Button, Card, Swatch } from "../components/ui";
 import { brightnessPeakText, statsText, statusText, titleErrorText } from "../model/format";
 import { gameLookChips, lookChips, lookLabel, sameLook, tuningText } from "../model/looks";
@@ -322,6 +323,8 @@ function LookCard({ state }: { state: AppState | null }) {
           {message}
         </p>
       )}
+
+      {mode !== "pick" && <AiSetup />}
 
       {look?.title && (
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 rounded-[10px] border border-line bg-field px-4 py-3.5 text-[13px]">
