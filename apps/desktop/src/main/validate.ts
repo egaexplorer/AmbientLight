@@ -1,6 +1,6 @@
 import { GAME_LOOK_NAMES, type GameLookName, LOOK_NAMES, type LookName } from "@ambientlight/core";
 import { RANGES, UserError } from "@ambientlight/node";
-import type { LookChoice, TitleKind } from "../shared/api";
+import type { BardiSetup, LookChoice, TitleKind } from "../shared/api";
 
 // The renderer is our own code, but everything that crosses IPC is checked before it reaches the network, a bulb
 // or the config file.
@@ -21,6 +21,30 @@ export function checkBulbList(value: unknown): string[] {
   if (!Array.isArray(value)) throw new UserError("Expected a list of bulb IP addresses");
   if (value.length > MAX_BULBS) throw new UserError(`At most ${MAX_BULBS} bulbs are supported`);
   return [...new Set(value.map(checkIp))];
+}
+
+export function checkBardiSetup(value: unknown): BardiSetup | null {
+  if (value === null) return null;
+  const descriptor = checkBardiDescriptor(value);
+  const { localKey } = value as Record<string, unknown>;
+  if (typeof localKey !== "string" || Buffer.byteLength(localKey) !== 16) {
+    throw new UserError("Enter the bulb’s 16-byte local key from Tuya.");
+  }
+  return { ...descriptor, localKey };
+}
+
+export function checkBardiDescriptor(value: unknown): Omit<BardiSetup, "localKey"> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new UserError("Enter the BARDI bulb details.");
+  const { ip, deviceId } = value as Record<string, unknown>;
+  if (typeof ip !== "string" || !IPV4.test(ip.trim())) throw new UserError("Enter the bulb’s local IPv4 address.");
+  return { ip: ip.trim(), deviceId: checkBardiDeviceId(deviceId) };
+}
+
+export function checkBardiDeviceId(value: unknown): string {
+  if (typeof value !== "string" || !/^[a-z\d]{8,64}$/i.test(value.trim())) {
+    throw new UserError("Enter the Device ID from the Tuya developer project.");
+  }
+  return value.trim();
 }
 
 export function checkTitleKind(value: unknown): TitleKind {

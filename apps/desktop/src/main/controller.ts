@@ -5,6 +5,7 @@ import {
   GAME_LOOKS,
   identifyBulb,
   type ScreenCapturer,
+  type SessionLight,
   SyncSession,
   tuneLook,
   type UdpSocket,
@@ -21,6 +22,7 @@ import {
 } from "@ambientlight/node";
 import type {
   AppState,
+  BardiSetup,
   DiscoverResult,
   FrameView,
   IdentifyOutcome,
@@ -28,12 +30,16 @@ import type {
   TitleKind,
   TitleResult,
 } from "../shared/api";
+import type { BardiSettings } from "./bardi-settings";
 import { FrameViews } from "./frame-view";
+import { TuyaClient } from "./tuya-client";
+import { TuyaLight } from "./tuya-light";
 
 /** Everything the controller needs from Electron, Node.js and the network, so tests can fake it. */
 export interface Platform {
   loadConfig(): AppConfig;
   saveConfig(config: AppConfig): AppConfig;
+  bardi?: BardiSettings;
   createSocket(options?: { broadcast?: boolean }): Promise<UdpSocket>;
   createCapturer(config: AppConfig): ScreenCapturer;
   broadcastAddresses(): string[];
@@ -69,6 +75,8 @@ export class AppController {
   private errorAt = Number.NEGATIVE_INFINITY;
   private notRestored: string[] = [];
   private views: FrameViews | undefined;
+  private starting: Promise<AppState> | undefined;
+  private savingBardi = false;
 
   constructor(platform: Platform, events: ControllerEvents) {
     this.platform = platform;
@@ -77,9 +85,13 @@ export class AppController {
   }
 
   getState(): AppState {
+    const bardiIp = this.platform.bardi?.ip;
+    const bardiDeviceId = this.platform.bardi?.deviceId;
     return {
       bulbs: [...this.config.bulbs],
-      sync: this.session?.state ?? "idle",
+      ...(bardiIp ? { bardiIp } : {}),
+      ...(bardiDeviceId ? { bardiDeviceId } : {}),
+      sync: this.session?.state ?? (this.starting ? "starting" : "idle"),
       look: this.look,
       error: this.error,
       notRestored: [...this.notRestored],
@@ -124,11 +136,35 @@ export class AppController {
 
   /** Saves the bulb list. While syncing, the old bulbs are restored and the new ones take over. */
   async setBulbs(ips: string[]): Promise<AppState> {
+    if (this.savingBardi) throw new UserError("Wait until the BARDI setup finishes.");
+    if (ips.some((ip) => ip === this.platform.bardi?.ip)) throw new UserError("That IP address is already set up as a BARDI bulb.");
     const wasRunning = this.isRunning();
     if (wasRunning) await this.stopSync();
     this.config = this.platform.saveConfig({ ...this.config, bulbs: [...ips] });
-    if (wasRunning && ips.length > 0) return this.startSync();
+    if (wasRunning && (ips.length > 0 || this.platform.bardi?.ip)) return this.startSync();
     return this.publish();
+  }
+
+  async setBardi(setup: BardiSetup | null): Promise<AppState> {
+    const settings = this.platform.bardi;
+    if (!settings) throw new UserError("BARDI setup is available in the Windows app.");
+    if (this.isRunning() || this.savingBardi) throw new UserError("Stop sync and finish any current setup first.");
+    if (setup && this.config.bulbs.includes(setup.ip)) throw new UserError("Remove that IP from the WiZ list first.");
+    this.savingBardi = true;
+    try {
+      if (setup) {
+        const test = this.bardiLight(setup);
+        try {
+          await test.readState();
+        } finally {
+          await test.close();
+        }
+      }
+      await settings.save(setup);
+      return this.publish();
+    } finally {
+      this.savingBardi = false;
+    }
   }
 
   async findTitle(kind: TitleKind, title: string): Promise<TitleResult> {
@@ -176,18 +212,37 @@ export class AppController {
   }
 
   async startSync(): Promise<AppState> {
+    if (this.starting) return this.starting;
     if (this.isRunning()) return this.getState();
-    if (this.config.bulbs.length === 0) throw new UserError("Add a bulb first: press Find bulbs.");
+    if (this.savingBardi) throw new UserError("Wait until the BARDI setup finishes.");
+    if (this.config.bulbs.length === 0 && !this.platform.bardi?.ip) throw new UserError("Add a bulb first: press Find bulbs.");
+    this.starting = this.startSession();
+    this.publish();
+    try {
+      return await this.starting;
+    } finally {
+      this.starting = undefined;
+      if (!this.session) this.publish();
+    }
+  }
+
+  private async startSession(): Promise<AppState> {
     this.error = null;
     this.notRestored = [];
     try {
-      const socket = await this.sharedSocket();
+      const lights: SessionLight[] = [];
+      if (this.config.bulbs.length > 0) {
+        const socket = await this.sharedSocket();
+        lights.push(...this.config.bulbs.map((ip) => new WizLight(ip, socket)));
+      }
+      const bardi = await this.platform.bardi?.load();
+      if (bardi) lights.push(this.bardiLight(bardi));
       this.capturer = this.platform.createCapturer(this.config);
       this.views = new FrameViews(() => this.platform.now(), this.config.calibration.paleWhite);
       this.session = new SyncSession(
         {
           capturer: this.capturer,
-          lights: this.config.bulbs.map((ip) => new WizLight(ip, socket)),
+          lights,
           sync: this.syncOptions(),
           restoreOnExit: this.config.restoreOnExit,
         },
@@ -209,6 +264,10 @@ export class AppController {
         },
       );
       await this.session.start();
+      if (bardi && lights.length === 1 && this.notRestored.includes(bardi.ip)) {
+        await this.session.stop();
+        throw new UserError(`Couldn't read the BARDI bulb at ${bardi.ip}. Check that it is powered and try again.`);
+      }
     } catch (error) {
       await this.closeCapturer();
       this.session = undefined;
@@ -218,6 +277,7 @@ export class AppController {
   }
 
   async stopSync(): Promise<AppState> {
+    await this.starting?.catch(() => undefined);
     const session = this.session;
     if (!session) return this.getState();
     await session.stop();
@@ -235,7 +295,12 @@ export class AppController {
   }
 
   isRunning(): boolean {
-    return this.session !== undefined && this.session.state !== "idle";
+    return this.starting !== undefined || (this.session !== undefined && this.session.state !== "idle");
+  }
+
+  private bardiLight(setup: BardiSetup): TuyaLight {
+    const client = new TuyaClient(setup.ip, Buffer.from(setup.localKey, "utf8"));
+    return new TuyaLight(client, this.config.calibration.paleWhite, (error) => this.reportError(error));
   }
 
   private syncOptions() {

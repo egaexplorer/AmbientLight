@@ -63,6 +63,13 @@ export function createMockApi(): AmbientApi {
       return { ok: true };
     },
     setBulbs: async (ips) => set({ bulbs: ips }),
+    setBardi: async (setup) => {
+      if (setup) return set({ bardiIp: setup.ip, bardiDeviceId: setup.deviceId });
+      delete state.bardiIp;
+      delete state.bardiDeviceId;
+      return set({});
+    },
+    findBardiIp: async (deviceId) => deviceId.trim() ? state.bardiIp ?? "192.168.1.50" : null,
     findTitle: async (kind, title) => {
       await wait(500);
       const source = { source: "Wikipedia (CC BY-SA 4.0)", url: "https://en.wikipedia.org/" };
@@ -96,7 +103,7 @@ export function createMockApi(): AmbientApi {
     setLook: async (look) => set({ look, brightnessCap: capFor(state.brightness, look) }),
     setBrightness: async (brightness) => set({ brightness, brightnessCap: capFor(brightness, state.look) }),
     startSync: async () => {
-      if (state.bulbs.length === 0) throw new Error("Add a bulb first: press Find bulbs.");
+      if (state.bulbs.length === 0 && !state.bardiIp) throw new Error("Add a bulb first: press Find bulbs.");
       set({ sync: "starting" });
       await wait(300);
       tick = 0;

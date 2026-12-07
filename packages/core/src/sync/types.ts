@@ -13,3 +13,10 @@ export interface ScreenCapturer {
 export interface ColorSink {
   setColor(color: WizColor): Promise<void>;
 }
+
+/** A bulb whose original state a sync session can restore. */
+export interface SessionLight extends ColorSink {
+  readonly host: string;
+  captureRestore(): Promise<() => Promise<void>>;
+  close?(): Promise<void>;
+}

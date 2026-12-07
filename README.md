@@ -1,6 +1,7 @@
-# I'm bien light: WiZ Screen Sync
+# I'm bien light: Screen Sync
 
 Turn a Philips WiZ smart bulb into an ambient backlight for your Windows PC or Android screen.
+The Windows Desktop app also supports a BARDI 12W Wi-Fi RGBWW bulb through Tuya 3.5.
 I'm bien light captures the screen, works out its average color, and sends it straight to the bulb
 over your local network (UDP port 38899). Screen sync doesn't need a cloud service or extra hardware.
 With a title, [film looks](#film-looks) give the light the mood of the film's genre (one internet lookup at the start),
@@ -123,10 +124,10 @@ npm run desktop
 
 If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/DEVELOPMENT.md#the-desktop-app).
 
-- **Find bulbs** searches the network like `npm run discover`; **Blink** flashes a bulb twice and puts it back. You can
-  also add a bulb by IP.
-- **Start sync** captures with the same GDI helper as the CLI, so frame rate and colors match `npm run sync`
-  (measured on the real bulb: 20 FPS, and exactly the color `npm run once` sends for the same picture).
+- **Find bulbs** searches for WiZ like `npm run discover`. **Blink** flashes a WiZ bulb twice and puts it back.
+  You can also add a WiZ bulb by IP.
+- **Start sync** captures with the same GDI helper as the CLI. WiZ matched `npm run sync` at 20 FPS and the
+  color from `npm run once` for the same picture. BARDI sends up to five updates per second on its own connection.
   **Stop sync**, closing the window or quitting all put the bulbs back the way they were.
 - **Look**: type a film, series or game title (Wikipedia, TVmaze or Wikipedia, as `--film` / `--series` / `--game`)
   or pick a look. The Game tab shows the game looks, the other tabs the film looks. A look applies at once, also
@@ -164,6 +165,13 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
   to use another file.
 - The first start makes Windows ask whether Electron can use the network, as it does for Node.js. Allow it on
   **Private networks**; on the test PC the app also worked with the question left unanswered.
+
+### Add a BARDI bulb on Windows
+
+1. Pair the BARDI 12W RGBWW bulb in SmartLife on the same local network as your PC. [12W pairing walkthrough](https://www.lhageek.com/2021/01/5595/fitur-lampu-pintar-bardi-smart-led-bulb-12w-rgbww)
+2. Link SmartLife to a Tuya Smart Home cloud project with the matching data center. In **All Devices**, copy the bulb's **Device ID**. Then use **Query Device Details** in Tuya's API Explorer to get its `local_key`. [Link the app account](https://developer.tuya.com/en/docs/iot/link-devices?id=Ka471nu1sfmkl) · [Query Device Details](https://developer.tuya.com/en/docs/cloud/3829469013?id=Kcp2l2v9wma0m)
+3. In Desktop, open **Find bulbs → BARDI Wi-Fi**. Enter the Device ID and choose **Find IP** to fill the bulb's local IPv4 address. You can also enter the address manually. Paste the local key and choose **Test and save BARDI**. The test reads the bulb's state, and the app protects the key using Windows encryption.
+4. Choose **Start sync** on Home. **Stop sync** restores the bulb's starting settings. After re-pairing, stop sync, verify the Device ID, use **Find IP** to look up the current address, and paste the new key into **Test and save BARDI**. If only the IP changes, reuse the current Device ID and key.
 
 Not yet in the app: the setup wizard, Bulbs and Tuning pages, display choice, tray icon and an installer
 ([roadmap](docs/ROADMAP.md#phase-4-desktop-app-electron-and-android-port-react-native-)). Use the config file or the
