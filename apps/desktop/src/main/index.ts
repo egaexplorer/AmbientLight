@@ -9,10 +9,12 @@ import {
   createNodeUdpSocket,
   errorMessage,
   findConfigFile,
+  findTitle,
   GdiCapturer,
   loadConfigFile,
   loadEnvFileIn,
   lookForTitle,
+  lookForTitleInfo,
   saveConfigFile,
   UserError,
 } from "@ambientlight/node";
@@ -27,7 +29,7 @@ import { frameLogLine } from "./frame-view";
 import { Overlay } from "./overlay";
 import { GlobalShortcuts } from "./shortcut-keys";
 import { ShortcutActions, SHORTCUTS_FILE_NAME } from "./shortcuts";
-import { checkBardiDeviceId, checkBardiSetup, checkBrightness, checkBulbList, checkIp, checkLook, checkTitle, checkTitleKind } from "./validate";
+import { checkBardiDeviceId, checkBardiSetup, checkBrightness, checkBulbBrightness, checkBulbList, checkIp, checkLook, checkTitle, checkTitleKind } from "./validate";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const preloadPath = path.join(here, "../preload/index.cjs");
@@ -85,7 +87,10 @@ function createPlatform(file: string, keys: ReturnType<typeof aiKeys>): Platform
       });
     },
     broadcastAddresses: () => broadcastAddresses(),
-    lookForTitle: (kind, title) => lookForTitle(kind, title, fetch, undefined, keys.tuner()),
+    lookupTitle: (kind, title) => findTitle(kind, title),
+    lookForTitle: (kind, title, info) => info
+      ? lookForTitleInfo(kind, info, undefined, keys.tuner())
+      : lookForTitle(kind, title, fetch, undefined, keys.tuner()),
     now: () => performance.now(),
   };
 }
@@ -152,9 +157,12 @@ function registerIpc(controller: AppController, shortcuts: GlobalShortcuts, keys
   handle(CHANNELS.findBardiIp, (deviceId: unknown) => findBardiIp(checkBardiDeviceId(deviceId)));
   handle(CHANNELS.getAiKeyStatus, keys.status, true);
   handle(CHANNELS.setAiKey, keys.save, true);
+  handle(CHANNELS.searchFilmAndSeries, (title: unknown) => controller.searchFilmAndSeries(checkTitle(title)));
   handle(CHANNELS.findTitle, (kind: unknown, title: unknown) => controller.findTitle(checkTitleKind(kind), checkTitle(title)));
   handle(CHANNELS.setLook, (look: unknown) => controller.setLook(checkLook(look)));
   handle(CHANNELS.setBrightness, (value: unknown) => controller.setBrightness(checkBrightness(value)));
+  handle(CHANNELS.readBulbBrightness, () => controller.readBulbBrightness());
+  handle(CHANNELS.setBulbBrightness, (value: unknown) => controller.setBulbBrightness(checkBulbBrightness(value)));
   handle(CHANNELS.startSync, () => controller.startSync());
   handle(CHANNELS.stopSync, () => controller.stopSync());
   handle(CHANNELS.minimizeWindow, () => window?.minimize());

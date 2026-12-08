@@ -2,6 +2,7 @@ import { lookForGenres } from "./color/looks.js";
 import { gameLookForGenres } from "./color/game-looks.js";
 
 export type TitleKind = "film" | "series" | "game";
+export type FilmSeriesKind = Exclude<TitleKind, "game">;
 
 export interface TitleInfo {
   title: string;
@@ -11,6 +12,55 @@ export interface TitleInfo {
   url: string;
   /** The article's introduction or the show's summary, for AI tuning (CC BY-SA). Absent in older cache files. */
   summary?: string;
+}
+
+export type FilmSeriesMatch = { kind: FilmSeriesKind; info: TitleInfo };
+export type FilmSeriesSuggestion = { kind: FilmSeriesKind; title: string };
+type TitleLookup = { found?: TitleInfo; similar: string[] };
+
+export async function searchFilmAndSeries(
+  lookup: (kind: FilmSeriesKind) => Promise<TitleLookup>,
+): Promise<{ matches: FilmSeriesMatch[]; suggestions: FilmSeriesSuggestion[]; unavailable: FilmSeriesKind[] }> {
+  const kinds = ["film", "series"] as const;
+  const results = await Promise.allSettled(kinds.map(async (kind) => lookup(kind)));
+  const matches: FilmSeriesMatch[] = [];
+  const suggestions: FilmSeriesSuggestion[] = [];
+  const unavailable: FilmSeriesKind[] = [];
+  const similar = results.map((result, index) => {
+    const kind = kinds[index]!;
+    if (result.status === "rejected") {
+      unavailable.push(kind);
+      return [];
+    }
+    if (result.value.found) matches.push({ kind, info: result.value.found });
+    return [...new Set(result.value.similar.filter(Boolean))].slice(0, 4);
+  });
+  if (!matches.length) {
+    for (let rank = 0; rank < 4 && suggestions.length < 4; rank++) {
+      for (const [index, kind] of kinds.entries()) {
+        const title = similar[index]?.[rank];
+        if (title && suggestions.length < 4) suggestions.push({ kind, title });
+      }
+    }
+  }
+  return { matches, suggestions, unavailable };
+}
+
+export function filmSeriesMatchTitle({ info, kind }: FilmSeriesMatch): string {
+  const year = kind === "film" ? /^(?:18|19|20)\d{2}\b/.exec(info.genres)?.[0] : undefined;
+  return year && !info.title.includes(year) ? `${info.title} (${year})` : info.title;
+}
+
+export function filmSeriesTitleLabel({ kind, title }: FilmSeriesSuggestion): string {
+  return `${kind === "film" ? "Film" : "Series"} · ${title}`;
+}
+
+export function filmSeriesMiss(unavailable: FilmSeriesKind[]): string {
+  const sources = unavailable.map((kind) => kind === "film" ? "Wikipedia" : "TVmaze").join(" and ");
+  if (unavailable.length === 2) return `Search is unavailable on ${sources}. Try again or browse presets.`;
+  const issue = sources ? `Search is unavailable on ${sources}. ` : "";
+  const miss = unavailable.length ? "No exact match in the available source. " : "No exact match. ";
+  return `${issue}${miss}Try the full title, add a year in parentheses, or browse presets.`;
 }
 
 /** Lowercase words only, so "Avengers Endgame" finds "Avengers: Endgame". */

@@ -3,12 +3,17 @@ import {AppState, Keyboard, PermissionsAndroid, Platform} from 'react-native';
 import {capture, type CaptureStatus} from './screenCapture';
 import {validHost} from './settings';
 
-export function useCaptureControls(hosts: readonly string[]) {
+export function useCaptureControls(hosts: readonly string[], finishBulbAdjustment: () => Promise<void>) {
   const [status, setStatus] = useState<CaptureStatus>({phase: 'idle', detail: '', hosts: [], runId: 0, restoration: 'none', lastColor: null});
+  const phase = useRef<CaptureStatus['phase'] | undefined>(undefined);
   const starting = useRef(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
   const active = status.phase !== 'idle';
+  function updateStatus(value: CaptureStatus) {
+    phase.current = value.phase;
+    setStatus(value);
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -16,7 +21,7 @@ export function useCaptureControls(hosts: readonly string[]) {
       if (AppState.currentState === 'background') return;
       try {
         const value = await capture.status();
-        if (mounted) setStatus(value);
+        if (mounted) updateStatus(value);
       } catch (error) {
         if (mounted) setNotice(String(error));
       }
@@ -36,6 +41,8 @@ export function useCaptureControls(hosts: readonly string[]) {
     setNotice('');
     Keyboard.dismiss();
     try {
+      await finishBulbAdjustment();
+      if (!starting.current) return;
       if (sync && (!hosts.length || !hosts.every(validHost))) throw Error('Select at least one valid WiZ bulb.');
       if (Number(Platform.Version) >= 33) {
         await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
@@ -43,7 +50,7 @@ export function useCaptureControls(hosts: readonly string[]) {
       if (!starting.current) return;
       const outcome = await capture.start(sync ? hosts : null);
       if (outcome) setNotice(outcome);
-      setStatus(await capture.status());
+      updateStatus(await capture.status());
     } catch (error) { setNotice(String(error)); }
     finally { starting.current = false; setPending(false); }
   }
@@ -54,5 +61,6 @@ export function useCaptureControls(hosts: readonly string[]) {
     capture.stop();
   }
 
-  return {status, active, pending, notice, start, stop};
+  const canAdjustBulbs = () => !starting.current && phase.current === 'idle';
+  return {status, active, pending, notice, start, stop, canAdjustBulbs};
 }

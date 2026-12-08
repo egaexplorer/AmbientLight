@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {it} from 'node:test';
 import {GAME_LOOKS, tuneLook} from '@ambientlight/core';
 import {DEFAULT_CONFIG, syncOptionsFor} from '@ambientlight/node';
-import {AI_PROVIDERS, findLook, readMatch, tuneTitle, type TitleStore} from '../titleLooks.js';
+import {AI_PROVIDERS, findFilmAndSeries, findLook, matchTitle, readMatch, tuneTitle, type TitleStore} from '../titleLooks.js';
 import {defaults, optionsFor, readSettings} from '../settings.js';
 
 function storage(): TitleStore {
@@ -45,6 +45,47 @@ it('requires selection for similar titles, distinguishes unknown genre, rate lim
   await assert.rejects(findLook('series', 'Wednesday', store, response([{show: {...series[0]!.show, genres: []}}])), /choose a preset/i);
   await assert.rejects(findLook('game', 'DreadOut', store, response({},429)), /limiting requests/);
   await assert.rejects(findLook('series', 'Wednesday', store, response({})), /unreadable/);
+});
+
+it('finds exact films and series together, uses the year, and keeps source-specific matches available offline', async () => {
+  const store = storage();
+  const calls: string[] = [];
+  const show = [{show: {...series[0]!.show, name: 'Dune', premiered: '2000-12-03'}}];
+  const send: typeof fetch = async url => {
+    calls.push(String(url));
+    return Response.json(String(url).includes('tvmaze') ? show : film);
+  };
+  const both = await findFilmAndSeries('Dune', store, send);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(both.matches.map(({kind, info}) => [kind, matchTitle(kind, info).look]), [
+    ['film', 'film:scifi'],
+    ['series', 'film:horror'],
+  ]);
+  assert.deepEqual(await findFilmAndSeries('Dune', store, offline), both);
+  assert.deepEqual((await findFilmAndSeries('Dune (2000)', store, send)).matches.map(match => match.kind), ['series']);
+  assert.deepEqual((await findFilmAndSeries('Dune (1984)', store, send)).matches.map(match => match.kind), ['film']);
+  const partial = await findFilmAndSeries('Dune', storage(), async url => {
+    if (String(url).includes('tvmaze')) throw Error('offline');
+    return Response.json(film);
+  });
+  assert.deepEqual(partial.matches.map(match => match.kind), ['film']);
+  assert.deepEqual(partial.unavailable, ['series']);
+});
+
+it('keeps suggestions attached to their source and lets each resolve independently', async () => {
+  const store = storage();
+  const show = [{show: {...series[0]!.show, name: 'Dune', premiered: '2000-12-03'}}];
+  const send: typeof fetch = async url => Response.json(String(url).includes('tvmaze') ? show : film);
+  const result = await findFilmAndSeries('Dun', store, send);
+  assert.deepEqual(result.suggestions, [
+    {kind: 'film', title: 'Dune (1984 film)'},
+    {kind: 'series', title: 'Dune (2000)'},
+  ]);
+  for (const {kind, title} of result.suggestions) {
+    assert.equal((await findLook(kind, title, store, send)).kind, kind);
+  }
+  const failed = await findFilmAndSeries('Dun', storage(), offline);
+  assert.deepEqual(failed, {matches: [], suggestions: [], unavailable: ['film', 'series']});
 });
 
 it('sends only public title data after a tuning request, validates answers and caches per provider', async () => {

@@ -190,6 +190,16 @@ export async function lookForTitle(
   tuner?: LookTuner,
 ): Promise<ChosenLook & { info: TitleInfo }> {
   const info = await findTitle(kind, input, fetchFn, cacheDir);
+  return lookForTitleInfo(kind, info, cacheDir, tuner);
+}
+
+/** Resolves a look for a title whose metadata has already been fetched and matched. */
+export async function lookForTitleInfo(
+  kind: TitleKind,
+  info: TitleInfo,
+  cacheDir: string = defaultCacheDir(),
+  tuner?: LookTuner,
+): Promise<ChosenLook & { info: TitleInfo }> {
   const noGenre = () =>
     new TitleError("no-genre", `Found ${info.title}, but no known genre in "${info.genres}". Pick one with ${lookFlag(kind)}.`);
   let chosen: ChosenLook & { info: TitleInfo };

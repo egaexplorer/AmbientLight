@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {AccessibilityInfo, BackHandler, ScrollView, StatusBar, useWindowDimensions, View} from 'react-native';
-import {MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING} from '@ambientlight/core';
+import {IdleBulbBrightness, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING} from '@ambientlight/core';
+import {BulbBrightnessControl} from './BulbBrightnessControl';
 import {useCaptureControls} from './CaptureControls';
 import {ChooseBulbs} from './ChooseBulbs';
 import {Action, colors, Icon, Stepper, Tap, Text, ui, useControlScale, type SymbolName} from './controlsUI';
@@ -8,6 +9,7 @@ import {groupName, lookName, Picker, Preview, Scene} from './LookScreens';
 import {capture} from './screenCapture';
 import {defaults, optionsFor, readSettings, type Group, type LookId, type Settings} from './settings';
 import {updateRunning} from './syncTask';
+import {openSocket} from './udp';
 
 import {TitleSearch, TitleDetails, type SearchState} from './TitleScreens';
 import type {TitleMatch} from './titleLooks';
@@ -35,13 +37,14 @@ export default function App() {
   const writes = useRef<Promise<void>>(Promise.resolve());
   const [candidate, setCandidate] = useState<LookId>('none');
   const [match, setMatch] = useState<TitleMatch>();
-  const [search, setSearch] = useState<SearchState>({kind: 'film', query: ''});
+  const [search, setSearch] = useState<SearchState>({mode: 'film', query: ''});
   const [group, setGroup] = useState<Group>('film');
   const [returnFocus, setReturnFocus] = useState('');
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [bulbBrightness] = useState(() => new IdleBulbBrightness(openSocket));
   const {width, height, fontScale} = useWindowDimensions();
   const wide = width > height && width / Math.max(fontScale, 1) >= 720;
-  const controls = useCaptureControls(settings.hosts);
+  const controls = useCaptureControls(settings.hosts, () => bulbBrightness.finish());
   const {status, pending, active, notice} = controls;
   const running = status.phase === 'running';
   const transition = pending || status.phase === 'starting' || status.phase === 'stopping';
@@ -131,16 +134,20 @@ export default function App() {
     const tuning = <View style={ui.stack}>
       <View style={{flexDirection: fontScale > 1.7 ? 'column' : 'row', gap: 8}}>
         <QuickCard title="WiZ bulbs" icon="bulb" value={hosts.length === 1 ? hosts[0]! : `${hosts.length} selected`}
-          disabled={active || pending} focus={returnFocus === 'bulb'} onPress={() => open('bulb')}/>
+          disabled={active || pending} focus={returnFocus === 'bulb'} onPress={() => {
+            void bulbBrightness.finish().then(() => {if (controls.canAdjustBulbs()) open('bulb');});
+          }}/>
         <QuickCard title="Response speed" icon="speed" value={effective + '%'} disabled={!canTune} focus={returnFocus === 'speed'} onPress={() => open('speed')}/>
       </View>
-      <Stepper title="Brightness setting" icon="sun" value={settings.brightness}
+      {running ? <Stepper title="Brightness setting" icon="sun" value={settings.brightness}
         min={MIN_BRIGHTNESS_SETTING} max={MAX_BRIGHTNESS_SETTING} step={5} quiet={active} disabled={!canTune}
         detail={brightness => {
           const {maxDimming} = optionsFor({...settings, brightness}).calibration;
           return `Bright scenes can reach ${Math.round(maxDimming)}% bulb brightness.`;
         }}
         onChange={brightness => commit({brightness})}/>
+        : <BulbBrightnessControl key={settings.hosts.join(',')} hosts={settings.hosts} brightness={bulbBrightness}
+            enabled={controls.canAdjustBulbs()} canAdjust={controls.canAdjustBulbs}/>}
       {running && <View style={ui.row}>
         <View style={{width: 16,height: 16,borderRadius: 8,backgroundColor: reduceMotion ? colors.muted : status.lastColor || colors.surface}}/>
         <Text style={ui.note}>{reduceMotion ? 'Screen sync is running' : status.lastColor ? 'Last sent color' : 'Waiting for first color…'}</Text></View>}
@@ -157,7 +164,7 @@ export default function App() {
   } else if (page === 'looks') {
     title = 'Choose a look';
     content = <><Tap label="Find by title" restoreFocus={returnFocus === 'search'} style={[ui.card, ui.row]}
-      onPress={() => {setSearch({kind: group === 'game' ? 'game' : 'film', query: ''}); open('search');}}>
+      onPress={() => {setSearch({mode: group, query: ''}); open('search');}}>
       <Icon name="compass"/><Text style={ui.label}>Find by title</Text></Tap><Picker group={group} onGroup={setGroup} selected={settings.look} open={preview}
       columns={wide ? 4 : width / fontScale < 270 ? 1 : 2} focus={returnFocus as LookId}/></>;
   } else if (page === 'search') {

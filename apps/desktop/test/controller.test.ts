@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { EventEmitter, once } from "node:events";
 import { describe, it } from "node:test";
 import { FAST_SMOOTHING, FILM_LOOKS, GAME_LOOKS, type ScreenCapturer, type SetPilotParams, type SyncSession, tuneLook } from "@ambientlight/core";
-import { type AppConfig, applyConfigFile, TitleError, toConfigFile, UserError, validateConfigFile } from "@ambientlight/node";
+import { type AppConfig, applyConfigFile, lookForTitleInfo, TitleError, type TitleInfo, toConfigFile, UserError, validateConfigFile } from "@ambientlight/node";
 import { FakeCapturer, FakeSocket, solidFrame } from "../../../packages/core/test/helpers.js";
 import type { AppState, FrameView } from "../src/shared/api.js";
 import { AppController, type Platform } from "../src/main/controller.js";
@@ -46,6 +47,7 @@ function setup(config: Partial<AppConfig> = { bulbs: [BULB], smoothing: 1 }) {
       return capturer;
     },
     broadcastAddresses: () => ["192.168.1.255"],
+    lookupTitle: async () => { throw new TitleError("not-found", "No match"); },
     lookForTitle: async (kind, title) => {
       const source = { source: "Wikipedia (CC BY-SA 4.0)", url: "https://en.wikipedia.org/" };
       if (kind === "film" && title === "Pengabdi Setan") {
@@ -162,6 +164,40 @@ describe("AppController", () => {
     await controller.stopSync();
   });
 
+  it("leaves the live look alone until the user selects an exact film or series match", async () => {
+    const { controller, platform, frames } = setup();
+    const matches = {
+      film: { title: "Signal", genres: "2014 science fiction", source: "Wikipedia", url: "https://en.wikipedia.org/wiki/Signal" },
+      series: { title: "Signal (2024)", genres: "Horror", source: "TVmaze", url: "https://www.tvmaze.com/shows/1/signal" },
+    } satisfies Record<string, TitleInfo>;
+    const queries: string[] = [];
+    platform.lookupTitle = async (kind) => { queries.push(kind); return matches[kind]; };
+    platform.lookForTitle = async (kind, title, info) => {
+      assert.equal(title, "Signal");
+      assert.equal(kind, "series");
+      assert.equal(info, matches.series);
+      return lookForTitleInfo(kind, info);
+    };
+    await controller.setLook({ set: "film", name: "comedy" });
+    await controller.startSync();
+    try {
+      const result = await controller.searchFilmAndSeries("Signal");
+      assert.deepEqual(queries, ["film", "series"]);
+      assert.deepEqual(result.matches, [
+        { kind: "film", title: "Signal (2014)" },
+        { kind: "series", title: "Signal (2024)" },
+      ]);
+      assert.equal(controller.getState().look?.name, "comedy");
+      const selected = await controller.findTitle("series", "Signal");
+      assert.ok(selected.ok);
+      assert.equal(selected.look.source, "TVmaze");
+      assert.equal(controller.getState().look?.name, "horror");
+      await until(() => frames.at(-1)?.bulbText.includes("dim 45 %") === true);
+    } finally {
+      await controller.stopSync();
+    }
+  });
+
   it("saves brightness and applies a 150% setting while syncing", async () => {
     const { controller, frames, saved } = setup();
     assert.equal(controller.getState().brightness, 100);
@@ -175,6 +211,54 @@ describe("AppController", () => {
     const seen = frames.length;
     await until(() => frames.length > seen && frames.at(-1)!.bulbText.includes("dim 68 %"));
     await controller.stopSync();
+  });
+
+  it("finishes idle dimming before Start and restores it on Stop without saving the sync setting", { timeout: 3000 }, async () => {
+    const { controller, platform, frames, saved } = setup();
+    let pilot: SetPilotParams = { state: true, temp: 2700, dimming: 60 };
+    const restore = new EventEmitter();
+    platform.createSocket = async () => {
+      const socket = new FakeSocket();
+      socket.responder = ({ address, message }) => {
+        const { method, params } = JSON.parse(message) as { method: string; params: SetPilotParams };
+        if (method === "setPilot") {
+          pilot = Object.keys(params).length === 1 ? { ...pilot, ...params } : { state: true, ...params };
+        }
+        return [{ address, text: JSON.stringify({ method, result: method === "getPilot" ? pilot : { success: true } }) }];
+      };
+      const send = socket.send.bind(socket);
+      socket.send = async (message, port, address) => {
+        const { method, params } = JSON.parse(message) as { method: string; params: SetPilotParams };
+        if (method === "setPilot" && params.state === true && params.dimming === 82) {
+          const finish = once(restore, "finish");
+          restore.emit("started");
+          await finish;
+        }
+        await send(message, port, address);
+      };
+      return socket;
+    };
+
+    assert.deepEqual(await controller.readBulbBrightness(), [{ host: BULB, status: "on", value: 60 }]);
+    const adjustment = controller.setBulbBrightness(82);
+    const start = controller.startSync();
+    assert.throws(() => controller.setBulbBrightness(35), /when sync is idle/);
+    assert.deepEqual(await adjustment, [{ host: BULB, status: "on", value: 82 }]);
+    await start;
+    await until(() => frames.length > 0);
+    const restoreStarted = once(restore, "started");
+    const stop = controller.stopSync();
+    await restoreStarted;
+    try {
+      assert.throws(() => controller.setBulbBrightness(35), /when sync is idle/);
+    } finally {
+      restore.emit("finish");
+      await stop;
+    }
+    assert.deepEqual(pilot, { state: true, temp: 2700, dimming: 82 });
+    assert.equal(controller.getState().brightness, 100);
+    assert.deepEqual(saved, []);
+    await controller.shutdown();
   });
 
   it("applies a game look's pace to the running sync", async () => {

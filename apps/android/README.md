@@ -1,6 +1,6 @@
 # Android test app
 
-The standalone APK (version 1.6.4, build 11) syncs selected WiZ bulbs with the same screen color. An upgrade keeps your saved bulb and tuning. Join the same LAN and enable WiZ local communication and Allow All Control. [Test APK downloads](../../docs/PROJECT_GUIDE.md#project-files-on-google-drive)
+The standalone APK (version 1.6.5, build 12) adjusts WiZ bulb brightness before sync and syncs the selected bulbs with the same screen color. An upgrade keeps your saved bulbs and tuning. Join the same LAN and enable WiZ local communication and Allow All Control. [Test APK downloads](../../docs/PROJECT_GUIDE.md#project-files-on-google-drive)
 
 ## Run on Windows
 
@@ -49,13 +49,18 @@ Open **Choose bulbs → Capture diagnostics → Start screen capture** to inspec
 
 Open the wide look card, choose **Film & series**, **Game** or **No look**, then preview a tile. Back discards the candidate. Apply saves it and updates the current session. Preview uses a bundled photo, illustrative swatches and the shared look’s cap, white temperature and response. Screen content stays private.
 
-Drag the **Brightness setting** slider or use its step buttons to change the 10–150% setting. At 100% the look runs as designed. At 150% it reaches 1.5× its intended peak, up to the bulb's 100% maximum. The slider and preview show your setting separately from the bulb's maximum. Brightness applies when you release the slider. The response slider and step buttons cover 1–100%. A fast or calm game look can adjust the effective response. First run uses 100% brightness, 70% response and No look.
+While sync is idle, drag **Bulb brightness** or use its step buttons to adjust the selected WiZ bulbs that are on, from 10% to 100%. **Mixed** means the bulbs report different levels. Turn on any off bulbs in WiZ, then use **Refresh bulbs**. Stop returns the bulbs to the level they had when sync started.
+
+During sync, drag **Brightness setting** or use its step buttons to change the saved 10–150% setting. At 100% the look runs as designed. At 150% it reaches 1.5× its intended peak, up to the bulb's 100% maximum. The slider and preview show your setting separately from the bulb's maximum. The sync setting applies when you release the slider. The response slider and step buttons cover 1–100%. A fast or calm game look can adjust the effective response. First run uses 100% brightness, 70% response and No look.
 
 On upgrade from 1.6.2, the old 70% becomes 100% and an old 100% becomes 143%. Older saved bulb ceilings are converted once to the closest peak for the look you had applied. Your bulb, applied look, title tuning and response carry over.
 
 ## Find a look by title
 
-In **Choose a look**, select **Find by title**, choose Film, Series or Game, enter the title and tap **Find look**. Films and games use English Wikipedia. Series use TVmaze. Add a year in parentheses to narrow a title. Select a suggestion explicitly or browse presets if the source has no usable match. Previously matched titles can be reopened offline.
+In **Choose a look**, select **Find by title**, choose **Film & series** or **Game**, enter the title and tap
+**Find look**. Film & series checks Wikipedia and TVmaze together. If both have an exact match, select the film
+or series to preview. Add a year in parentheses to narrow the search. Select a suggested title when available,
+or browse presets. Previously matched titles can be reopened offline. Game search uses Wikipedia.
 
 Preview shows the source, genres, recommended preset and effective light settings. **Tune with AI** opens provider options. Choose Gemini or Groq, enter your own API key and save it. **Tune with Gemini** or **Tune with Groq** sends the public title, genres, summary and base preset values. The provider returns bounded brightness, warmth and vividness adjustments and a short reason. A successful result can be reused offline. You can replace or remove the provider key here. The app encrypts it with an Android Keystore key. Screen pixels and bulb details stay on the device.
 

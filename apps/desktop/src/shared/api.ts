@@ -1,8 +1,8 @@
 // The contract between the main process and the renderer. Types only, plus the channel names: the renderer reaches the
 // main process through `window.ambient` (src/preload), never through Node.js.
-import type { GameLookName, LookName, LookTuning, SessionState } from "@ambientlight/core";
+import type { BulbBrightness, FilmSeriesKind, FilmSeriesSuggestion, GameLookName, LookName, LookTuning, SessionState, TitleKind } from "@ambientlight/core";
 
-export type TitleKind = "film" | "series" | "game";
+export type { TitleKind } from "@ambientlight/core";
 
 export interface AiKeyStatus {
   saved: string[];
@@ -91,6 +91,12 @@ export type TitleResult =
   | { ok: true; look: LookChoice }
   | { ok: false; code: TitleErrorCode; message: string; similar: string[]; retryAfterS?: number };
 
+export interface FilmSeriesSearch {
+  matches: FilmSeriesSuggestion[];
+  suggestions: FilmSeriesSuggestion[];
+  unavailable: FilmSeriesKind[];
+}
+
 export interface IdentifyOutcome {
   ok: boolean;
   /** Why it failed, when it did. */
@@ -147,10 +153,13 @@ export interface AmbientApi {
   findBardiIp(deviceId: string): Promise<string | null>;
   getAiKeyStatus(): Promise<AiKeyStatus>;
   setAiKey(provider: string, key: string | null): Promise<AiKeyStatus>;
+  searchFilmAndSeries(title: string): Promise<FilmSeriesSearch>;
   findTitle(kind: TitleKind, title: string): Promise<TitleResult>;
   setLook(look: LookChoice | null): Promise<AppState>;
   /** Saves the brightness setting (10–150) and applies it while syncing. */
   setBrightness(value: number): Promise<AppState>;
+  readBulbBrightness(): Promise<BulbBrightness[]>;
+  setBulbBrightness(value: number): Promise<BulbBrightness[]>;
   startSync(): Promise<AppState>;
   stopSync(): Promise<AppState>;
   minimizeWindow(): Promise<void>;
@@ -175,9 +184,12 @@ export const CHANNELS = {
   findBardiIp: "ambient:find-bardi-ip",
   getAiKeyStatus: "ambient:get-ai-key-status",
   setAiKey: "ambient:set-ai-key",
+  searchFilmAndSeries: "ambient:search-film-and-series",
   findTitle: "ambient:find-title",
   setLook: "ambient:set-look",
   setBrightness: "ambient:set-brightness",
+  readBulbBrightness: "ambient:read-bulb-brightness",
+  setBulbBrightness: "ambient:set-bulb-brightness",
   startSync: "ambient:start-sync",
   stopSync: "ambient:stop-sync",
   minimizeWindow: "ambient:minimize-window",

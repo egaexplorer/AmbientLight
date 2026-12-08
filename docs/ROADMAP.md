@@ -201,19 +201,21 @@ Android TV follows phone acceptance. See the [landscape design study and remote 
 
 ### Backlog: bulb controls and title search
 
-- [ ] **Adjust bulb brightness before starting sync.** Support direct brightness control for selected, reachable
-      WiZ bulbs on Windows and Android, and carry the same behavior into the planned Android TV app. Label the
-      bulb's actual brightness separately from the saved sync brightness setting. Adjust brightness only, keeping
-      the bulb's power, color, white temperature, and active scene. Measure this on real bulbs in off, RGB, white,
-      and scene modes before coding. If a bulb has to wake to accept the change, offer an explicit power-on action.
-      Confirm the result by readback. Show which bulbs failed or could not confirm and require a fresh action to retry.
-      Prevent direct writes during sync startup and Stop restoration. The next Start should snapshot the adjusted
-      bulb state so Stop brings the room back to that brightness.
+- [x] **Adjust WiZ bulb brightness before starting sync on Windows and Android.** Home shows actual bulb brightness
+      while idle and the saved brightness setting during sync. Idle dragging dims bulbs that are on, confirms
+      the result by readback, and reports off or unconfirmed bulbs. Start waits for the last accepted adjustment
+      so Stop can restore it. [Shared controls](UI_REUSE_PLAN.md#brightness-and-android-migration) ·
+      [Measured WiZ behavior](WIZ_PROTOCOL.md#brightness-only-adjustment)
+- [ ] Verify direct brightness input and readback on a physical Android phone and carry the control into the
+      planned Android TV release. [Android test plan](ANDROID_TEST_PLAN.md)
 - [x] **Let Windows users choose a similar title.** After a film, series, or game lookup misses, the Look card
       shows available suggestions directly below search. Choose a title and select **Apply** to look it up in the same
       category. The current look stays active until a match succeeds. Verified keyboard selection, titles that
       differ by year, empty suggestions, and lookup errors with mock results.
       [Desktop UI design](UI_DESIGN.md#built-so-far-2026-11-23)
+- [x] **One Film & series search on Windows and Android.** Search Wikipedia and TVmaze together and let the user
+      choose when both find an exact match. Android previews the result and Windows applies it through the existing
+      Look card. [Windows design](UI_DESIGN.md) · [Android title search](ANDROID_UI_UX.md#title-search-and-ai-tuning)
 
 ## Later ideas
 

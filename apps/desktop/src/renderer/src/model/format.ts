@@ -49,7 +49,7 @@ export function titleErrorText(kind: TitleKind, title: string, result: Extract<T
       const found = `No exact match for “${title.trim()}”. `;
       if (result.similar.length) return `${found}Choose a suggested title or pick a look below.`;
       if (kind === "game") return `${found}Use the full title, add the year like “Doom (2016)”, or pick a look below.`;
-      return `${found}Try the full title or add a year in parentheses. You can also switch to ${kind === "film" ? "Series" : "Film"} or pick a look below.`;
+      return `${found}Try the full title, add a year in parentheses, or pick a look below.`;
     }
     case "no-genre":
       return "Found it, but its description names no genre the looks know. Pick a look below.";
