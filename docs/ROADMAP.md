@@ -448,6 +448,9 @@ second. The user confirmed the visible result was good enough for screen sync an
       22 brightness 10–1000, 23 white temperature 0–1000, and 24 color `HHHHSSSSVVVV` (hue 0–360, saturation and
       value 0–1000). Light Sync uses send-only 28 `control_data` with HSV or tunable white fields.
 - [x] Capture the original state before syncing and restore it on Stop or quit after pending writes have cleared.
+- [x] Send and verify power off for an initially off BARDI even if restoring its mode or color fails. A simulated
+      bulb reproduced the previous failure where two rejected mode writes left the bulb on. Restore failures
+      still get one retry on a fresh connection and surface on Home after Stop.
 - [x] Keep WiZ IP entries working. Store the Tuya device details separately from its local key, which is protected
       by Electron's Windows-backed `safeStorage` in the main process.
 - [x] Find the bulb's current local IP by its Device ID over Tuya 3.5 LAN discovery. This also works after a

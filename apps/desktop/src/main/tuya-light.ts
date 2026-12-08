@@ -124,16 +124,25 @@ export class TuyaLight implements SessionLight {
 
   private async restore(state: BulbState): Promise<void> {
     const point = (dp: keyof BulbState): DataPoints => ({ [dp]: state[dp] });
-    // Reapplying the stored mode and data resets the send-only live adjustment.
-    await this.client.set(point("21"));
-    if (state[21] === "white") {
-      await this.client.set(point("22"));
-      await this.client.set(point("23"));
-    } else if (state[21] === "colour") {
-      await this.client.set(point("24"));
+    let actual: BulbState | undefined;
+    try {
+      // Reapplying the stored mode and data resets the send-only live adjustment.
+      await this.client.set(point("21"));
+      if (state[21] === "white") {
+        await this.client.set(point("22"));
+        await this.client.set(point("23"));
+      } else if (state[21] === "colour") {
+        await this.client.set(point("24"));
+      }
+    } finally {
+      // A failed mode or color write must still let an initially off bulb turn off.
+      if (!state[20]) {
+        await this.client.set(point("20"));
+        actual = await this.readState();
+        if (actual[20]) throw new UserError(`BARDI bulb at ${this.host} did not confirm it turned off.`);
+      }
     }
-    if (!state[20]) await this.client.set(point("20"));
-    const actual = await this.readState();
+    actual ??= await this.readState();
     if (actual[20] !== state[20] || actual[21] !== state[21] || actual[22] !== state[22] || actual[23] !== state[23] || actual[24] !== state[24]) {
       throw new UserError(`BARDI bulb at ${this.host} did not confirm its previous settings.`);
     }

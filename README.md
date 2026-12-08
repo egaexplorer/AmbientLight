@@ -172,7 +172,9 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
 1. Pair the BARDI 12W RGBWW bulb in SmartLife on the same local network as your PC. [12W pairing walkthrough](https://www.lhageek.com/2021/01/5595/fitur-lampu-pintar-bardi-smart-led-bulb-12w-rgbww)
 2. Link SmartLife to a Tuya Smart Home cloud project with the matching data center. In **All Devices**, copy the bulb's **Device ID**. Then use **Query Device Details** in Tuya's API Explorer to get its `local_key`. [Link the app account](https://developer.tuya.com/en/docs/iot/link-devices?id=Ka471nu1sfmkl) · [Query Device Details](https://developer.tuya.com/en/docs/cloud/3829469013?id=Kcp2l2v9wma0m)
 3. In Desktop, open **Find bulbs → BARDI Wi-Fi**. Enter the Device ID and choose **Find IP** to fill the bulb's local IPv4 address. You can also enter the address manually. Paste the local key and choose **Test and save BARDI**. The test reads the bulb's state, and the app protects the key using Windows encryption.
-4. Choose **Start sync** on Home. **Stop sync** restores the bulb's starting settings. After re-pairing, stop sync, verify the Device ID, use **Find IP** to look up the current address, and paste the new key into **Test and save BARDI**. If only the IP changes, reuse the current Device ID and key.
+4. Choose **Start sync** on Home. **Stop sync** restores the bulb's starting settings by default. If the bulb started off, the app still sends and checks the off command even if a saved setting fails to restore. Home shows any restore error after one retry.
+
+After re-pairing, stop sync, verify the Device ID, use **Find IP** to look up the current address, and paste the new key into **Test and save BARDI**. If only the IP changes, reuse the current Device ID and key.
 
 Not yet in the app: the setup wizard, Bulbs and Tuning pages, display choice, tray icon and an installer
 ([roadmap](docs/ROADMAP.md#phase-4-desktop-app-electron-and-android-port-react-native-)). Use the config file or the

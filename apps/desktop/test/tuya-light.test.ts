@@ -51,3 +51,67 @@ test("cancels a newer pending color and waits for the current write before resto
     { "21": "white" }, { "22": 900 }, { "23": 800 },
   ]);
 });
+
+for (const scenario of [
+  { name: "restores and verifies an initially off bulb", powerReadings: [false, false] },
+  {
+    name: "turns the bulb off even when restoring its mode fails on both attempts",
+    rejectMode: true,
+    error: /mode restore rejected/,
+    powerReadings: [false, false, false],
+  },
+  {
+    name: "retries and reports when the bulb does not confirm power off",
+    ignoreOff: true,
+    error: /did not confirm it turned off/,
+    powerReadings: [false, true, true],
+  },
+]) {
+  test(scenario.name, async () => {
+    const original = { ...ORIGINAL, "20": false };
+    const state = { ...original };
+    const powerReadings: boolean[] = [];
+    const events = new EventEmitter();
+    const colorSent = once(events, "color");
+    let offCommands = 0;
+    let reconnects = 0;
+    const light = new TuyaLight({
+      host: "192.168.1.1",
+      status: async () => {
+        powerReadings.push(state[20]);
+        return state;
+      },
+      set: async (points) => {
+        if (points[21] === "white" && scenario.rejectMode) throw new Error("mode restore rejected");
+        if (points[20] === false) {
+          offCommands++;
+          if (scenario.ignoreOff) return;
+        }
+        if (points[28]) {
+          events.emit("color");
+          return;
+        }
+        Object.assign(state, points);
+      },
+      close: () => { reconnects++; },
+    }, 255, (error) => assert.fail(String(error)));
+
+    try {
+      const restore = await light.captureRestore();
+      await light.setColor(RED);
+      await colorSent;
+      assert.equal(state[20], true);
+      if (scenario.error) {
+        await assert.rejects(restore, scenario.error);
+      } else {
+        await restore();
+        assert.deepEqual(state, original);
+      }
+      assert.deepEqual(powerReadings, scenario.powerReadings);
+      assert.equal(offCommands, scenario.powerReadings.length - 1);
+      assert.equal(reconnects, scenario.powerReadings.length - 2);
+    } finally {
+      await light.close();
+    }
+  });
+}
