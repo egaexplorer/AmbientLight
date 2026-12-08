@@ -20,7 +20,7 @@ smooth, throttle, send, restore on exit). Phase 3 (calibrating on real hardware)
 the desktop MVP and a [standalone Android test APK](apps/android/README.md) with a parallel [Android phone development plan](docs/ANDROID_DEVELOPMENT_PLAN.md). The [desktop app](#desktop-app-windows)'s demo flow is built and
 works with a real bulb (20 FPS, the same colors as the CLI, restore on stop and on quit). Film looks are built and tested on live APIs, real film frames and a fake bulb, not yet judged on a real bulb.
 Game looks reuse the film looks' colors; their lookup is tested on live Wikipedia, and the fast speed felt right on a real bulb.
-AI tuning of a look is built and tested with fakes and live summaries, not yet with a real AI answer.
+Live Gemini tuning returned an adjustment and a reason for *Infinity Castle* on Windows.
 The rain signal is a parked option: tested on live weather data and a fake bulb, not
 yet on a real bulb or with a real AI answer. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -297,16 +297,16 @@ controls, by at most two steps each, and the code rejects any other answer.
 
 | Control | AI picks from | One step |
 | --- | --- | --- |
-| Brightness | much dimmer, dimmer, same, brighter, much brighter | Top brightness ±10 points (10–100 %), dark colored scenes ±5 |
-| Warmth | much cooler, cooler, same, warmer, much warmer | White ∓800 K (2200–6500 K); only white and gray scenes use it |
-| Vividness | much softer, softer, same, more vivid, much more vivid | The look's saturation ±15 % |
+| Brightness | much dimmer, dimmer, same, brighter, much brighter | Top brightness ±14 points (10–100 %), color base ±7 points |
+| Warmth | much cooler, cooler, same, warmer, much warmer | White ∓1100 K (2200–6500 K), visible in white and gray scenes |
+| Vividness | much softer, softer, same, more vivid, much more vivid | The look's saturation ±20 % |
 
 The hue a look leans toward always stays the genre's. The AI also writes one sentence on why, which `sync`, `once` and
 the desktop app show:
 
 ```text
-AI:     Gemini (gemini-3.5-flash-lite): dimmer, softer. "..."
-Look:   horror look, tuned by AI (brightness up to 35%, white 6500 K, hue leaning to 220°)
+AI:     Gemini (gemini-3.5-flash-lite): dimmer, cooler. "..."
+Look:   animation look, tuned by AI (brightness up to 86%, white 5600 K, hue leaning to 30°)
 ```
 
 Get your own key from [Google AI Studio](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys).
@@ -324,8 +324,9 @@ Get your own key from [Google AI Studio](https://aistudio.google.com/apikey) or 
 
 - **Fallback:** without a key, when the source has no summary, or when the AI fails or answers outside the steps, the
   genre look is used, and the reason is shown. The AI gets at most 10 s.
-- **Once per title:** the answer is cached next to the title (`%LOCALAPPDATA%\AmbientLight\titles`), so the same title
-  gets the same light again, also offline, and the free quota is spared. Delete that folder to ask again.
+- **Once per title.** The app caches the provider's chosen steps alongside the title, so they can be reused offline.
+  After an update, the app applies the current step sizes to a cached answer. Windows and the CLI keep their cache in
+  `%LOCALAPPDATA%\AmbientLight\titles`.
 - **What is sent:** the title, its genre words, the genre look's numbers and the summary (Wikipedia and TVmaze texts
   are CC BY-SA). No screen content and no settings. Free tiers may use what they receive to improve their models.
 

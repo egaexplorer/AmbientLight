@@ -66,7 +66,7 @@ it('sends only public title data after a tuning request, validates answers and c
     assert.deepEqual(await tuneTitle(match,provider,store,offline),tuning);
     const legacy = {brightness: 30, look: match.look, titleMatch: {...match,tuning}};
     const migrated = readSettings(JSON.stringify(legacy));
-    assert.deepEqual(migrated, {settings: {...defaults, ...legacy, brightness: 55}, needsMigration: true});
+    assert.deepEqual(migrated, {settings: {...defaults, ...legacy, brightness: 51}, needsMigration: true});
     const applied = migrated.settings;
     assert.deepEqual(readSettings(JSON.stringify(applied)), {settings: applied, needsMigration: false});
     assert.equal(Math.round(optionsFor(applied).calibration.maxDimming), 30);
@@ -75,7 +75,7 @@ it('sends only public title data after a tuning request, validates answers and c
       const windows = syncOptionsFor({...DEFAULT_CONFIG, brightness}, tuneLook(GAME_LOOKS.horror, tuning));
       assert.deepEqual(android, windows.calibration);
     }
-    assert.equal(Math.round(optionsFor({...applied, brightness: 150}).calibration.maxDimming), 83);
+    assert.equal(Math.round(optionsFor({...applied, brightness: 150}).calibration.maxDimming), 89);
     assert.equal(optionsFor(applied).smoothing,optionsFor({...defaults,look: match.look}).smoothing);
     assert.equal(readSettings(JSON.stringify({...applied,look:'none'})).settings.titleMatch,undefined);
     assert.equal(JSON.stringify(applied).includes('test-only'),false);

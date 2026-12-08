@@ -38,8 +38,8 @@ it('reflects the staged title brightness and warmth and shows vividness in the s
   });
   const warm = tune(1, 1, 0);
   assert.deepEqual(roomOverlays(warm.calibration, base.calibration), [
-    {backgroundColor: '#fff', opacity: 0.10 * (10 / 55)},
-    {backgroundColor: '#ffb176', opacity: 0.025},
+    {backgroundColor: '#fff', opacity: 0.10 * (14 / 55)},
+    {backgroundColor: '#ffb176', opacity: 0.05 * (1100 / 1600)},
   ]);
   assert.deepEqual(roomOverlays(tune(0, -1, 0).calibration, base.calibration), [{backgroundColor: '#83baff', opacity: 0.025}]);
   const vivid = tune(0, 0, 1);

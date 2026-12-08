@@ -161,8 +161,8 @@ describe("AppController", () => {
     const result = await controller.findTitle("film", "Agak Laen");
     assert.ok(result.ok);
     assert.equal(result.look.tuning?.reason, "Scares first.");
-    // Comedy reaches 100 %, so "dimmer" lowers the cap to 90 %.
-    assert.equal(controller.getState().brightnessCap, 90);
+    // Comedy reaches 100 %, so "dimmer" lowers the cap to 86 %.
+    assert.equal(controller.getState().brightnessCap, 86);
     await controller.setLook({ set: "film", name: "comedy" });
     assert.equal(controller.getState().brightnessCap, 100);
 

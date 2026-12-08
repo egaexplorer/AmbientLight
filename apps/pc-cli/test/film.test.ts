@@ -166,8 +166,8 @@ describe("findTitle and chooseLook", () => {
       },
     };
     const tuned = (await chooseLook({ ...flags(), film: "Pengabdi Setan" }, online, cache, tuner))!;
-    assert.equal(tuned.look.maxDimming, 35);
-    assert.match(describeLook(tuned), /\nAI: {5}Fake AI: dimmer\. "Grim\."\nLook: {3}horror look, tuned by AI \(brightness up to 35%/);
+    assert.equal(tuned.look.maxDimming, 31);
+    assert.match(describeLook(tuned), /\nAI: {5}Fake AI: dimmer\. "Grim\."\nLook: {3}horror look, tuned by AI \(brightness up to 31%/);
 
     const off = (await chooseLook({ ...flags(), film: "Pengabdi Setan", noAi: true }, online, cache, tuner))!;
     assert.equal(off.look.maxDimming, 45);

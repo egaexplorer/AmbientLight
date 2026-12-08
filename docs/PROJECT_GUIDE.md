@@ -19,7 +19,8 @@ The project began with the November 21, 2026 specification in the [Google Drive 
 Use the `docs` subfolder of `Screen-Sync Ambilight` to find and save AmbientLight test builds and related
 documents. [Open the Drive folder](https://drive.google.com/drive/folders/1E_X1_BgglnN0eX0P6U3Xn6NFl_XIjNKB)
 
-The current standalone Android test APK is version 1.6.3 (build 10).
+The standalone Android test APK on Drive is version 1.6.3 (build 10). It predates the stronger AI tuning in the
+current source.
 [Download the Android 1.6.3 APK](https://drive.google.com/file/d/1dYt5oRzC-GmklJG57d7cW8PFyXqVaDwW/view?usp=drivesdk)
 
 The Android 1.6.2 test build includes shared brightness scaling and migrates existing phone settings on upgrade.

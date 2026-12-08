@@ -189,6 +189,13 @@ On December 8, 2026, the current standalone APK was uploaded to the project Driv
 
 Device verification is pending. Check that the 1.6.2 defaults migrate to 100% and a 1.6.1 Horror ceiling of 35% migrates to 78% with a bulb peak of about 35%. Relaunch and check the saved value. Try tapping and dragging both Android sliders, cancel a drag, and verify endpoint and step-button behavior with TalkBack. Compare Home and Preview with a real bulb at 50%, 100%, and 150%, then check that Stop restores the saved state. [Migration rules and expected peaks](UI_REUSE_PLAN.md#brightness-and-android-migration)
 
+## Stronger AI tuning
+
+The shared tuning steps now make a larger change on Windows, Android and the CLI. The Android room preview uses
+the effective temperature change to vary its tint. `npm run check` passed 290 tests, including Android preview
+and saved-look coverage, and `npm run android:typecheck` passed. The 1.6.3 APK on Drive predates this change.
+The real-bulb comparison and a live Gemini response on Android are still pending.
+
 ## Look preview lamp prototype
 
 On December 5, 2026, tested a bundled release APK built from `4e358de` plus the local changes on a temporary Medium Phone emulator (Android 17/API 37, app target 36). Used a loopback bulb fixture for setup. At 100% brightness, the same sample produced a visibly dimmer lamp in Horror than in Sci-fi. The full room, details and Apply action fit at 1080 × 2400 in portrait and 1920 × 1080 in landscape. Back returned to the picker, and Home still showed No look applied. [Horror phone](../apps/android/android/build/look-preview/horror-phone.png) · [Sci-fi phone](../apps/android/android/build/look-preview/scifi-phone.png) · [Sci-fi tablet](../apps/android/android/build/look-preview/scifi-tablet.png)

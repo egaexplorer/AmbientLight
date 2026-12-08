@@ -335,10 +335,9 @@ Decisions:
    ```
 
    - **Words, not numbers.** The AI picks from five words per control ("dimmer", "much warmer"); `TUNING_WORDS` maps them
-     to steps and `TUNING_STEP_SIZES` to numbers (brightness cap ±10 and color base ±5, white ∓800 K, saturation
-     ±15 %), so the code decides how far a step goes. The schema uses string enums because support for integer enums in
-     Gemini's OpenAI-compatible endpoint is uncertain; `checkTuning` rejects any other value anyway, like
-     `checkAdvice` in the rain signal.
+     to steps and `TUNING_STEP_SIZES` to numbers (brightness cap ±14 and color base ±7, white ∓1100 K, saturation
+     ±20 %), so the code decides how far a step goes. The schema uses string enums because support for integer enums in
+     Gemini's OpenAI-compatible endpoint is uncertain. `checkTuning` rejects values outside those steps.
    - **Three controls, chosen by the user (2026-11-24): brightness, warmth, vividness.** The hue lean stays the
      genre's. Hue is where looks went wrong before (scifi looked like romance, decision 13), and no tuned hue was
      measured on frames. Steps are large because a few % of dimming is invisible on the user's bulb. Warmth only
@@ -346,9 +345,10 @@ Decisions:
    - **Wait, then sync.** The lookup already finishes before the bulb is touched, so the AI is waited for (10 s at
      most) instead of switching the look mid-sync; the CLI's `SyncEngine` path stays as it was. On any failure the
      genre look is used and `aiError` says why.
-   - **Cached once per title and look** (`look-tuning:v<TUNING_VERSION>:<url>:<set>:<name>`), so a rehearsed demo gets
-     the same light, free quotas are spared, and a changed genre look is asked again. Title cache entries from before
-     summaries were kept are looked up again once, and still used if that lookup fails.
+   - **Cached once per title and look** (`look-tuning:v<TUNING_VERSION>:<url>:<set>:<name>`). Cache entries store
+     the chosen steps and reason. Changes to the step sizes apply to those entries without another provider request.
+     A changed genre look gets a new answer. Title cache entries from before summaries were kept are looked up again
+     once and are still used if that lookup fails.
    - **The AI never sees the screen or the user's settings,** only public facts about the title.
 
 ## Rain signal

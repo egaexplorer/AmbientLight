@@ -285,8 +285,12 @@ npm run state                                          # did Stop restore the bu
   https://generativelanguage.googleapis.com/v1beta/openai/models` with the key as a bearer token.
 - Try it without the real bulb: `npm run once -- --film "Pengabdi Setan" --bulb 127.0.0.1`; the `AI:` line shows the
   steps and the reason, or why the AI wasn't used. Compare with `--no-ai`.
-- Answers are cached per title in `%LOCALAPPDATA%\AmbientLight\titles`, next to the titles. To ask again, delete that
-  folder, or bump `TUNING_VERSION` in `packages/node/src/look-ai.ts` after changing the prompt or the step sizes.
+- Answers are cached per title in `%LOCALAPPDATA%\AmbientLight\titles`, next to the titles. Bump `TUNING_VERSION`
+  in `packages/core/src/title-tuning.ts` when changing the prompt or reply format. A change to the step sizes
+  applies to cached answers.
+- The owner's live Gemini check for *Infinity Castle* selected one step dimmer and one step cooler. On a synthetic
+  gray frame at the 100% brightness setting, Animation sends 72% at 4500 K. The original tuning sent 65% at 5300 K.
+  The stronger tuning sends 63% at 5600 K. Confirm the visible difference on the bulb with the same scene for both looks.
 - Error notes: 400 (Gemini) or 401 (Groq) means a wrong key, 404 a retired model id in `packages/node/src/ai.ts`, 429
   a used-up free quota. The genre look keeps working in every case.
 

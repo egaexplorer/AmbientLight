@@ -118,8 +118,8 @@ describe("lookForTitle with a tuner", () => {
     const chosen = await lookForTitle("film", "Agak Laen", wiki("Agak Laen", extract), cache, tuner);
     assert.equal(chosen.name, "comedy");
     assert.equal(chosen.tuning?.reason, "A comedy at heart.");
-    assert.equal(chosen.look.whiteTemp, FILM_LOOKS.comedy.whiteTemp - 800);
-    assert.equal(chosen.look.colorBase, FILM_LOOKS.comedy.colorBase + 5);
+    assert.equal(chosen.look.whiteTemp, FILM_LOOKS.comedy.whiteTemp - 1100);
+    assert.equal(chosen.look.colorBase, FILM_LOOKS.comedy.colorBase + 7);
     assert.equal(asked[0]!.summary, extract);
     assert.equal(asked[0]!.lookName, "comedy");
 

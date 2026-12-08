@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FILM_LOOKS, GAME_LOOKS, type LookTuning, stepOf, tuneLook, tuningWords } from "../src/index.js";
+import {
+  applyLook,
+  calibrate,
+  DEFAULT_CALIBRATION,
+  FILM_LOOKS,
+  GAME_LOOKS,
+  type LookTuning,
+  stepOf,
+  tuneLook,
+  tuningWords,
+} from "../src/index.js";
 
 const SAME: LookTuning = { brightness: 0, warmth: 0, vividness: 0 };
 
@@ -11,10 +21,10 @@ describe("tuneLook", () => {
 
   it("moves brightness, white and saturation by fixed steps and never the hue", () => {
     const tuned = tuneLook(FILM_LOOKS.horror, { brightness: 2, warmth: 2, vividness: -2 });
-    assert.equal(tuned.maxDimming, 65);
-    assert.equal(tuned.colorBase, 20);
-    assert.equal(tuned.whiteTemp, 4900);
-    assert.equal(tuned.saturation, 0.539);
+    assert.equal(tuned.maxDimming, 73);
+    assert.equal(tuned.colorBase, 24);
+    assert.equal(tuned.whiteTemp, 4300);
+    assert.equal(tuned.saturation, 0.462);
     assert.equal(tuned.hue, FILM_LOOKS.horror.hue);
     assert.equal(tuned.gamma, FILM_LOOKS.horror.gamma);
   });
@@ -22,7 +32,7 @@ describe("tuneLook", () => {
   it("stays inside the bulb's ranges", () => {
     const bright = tuneLook(FILM_LOOKS.animation, { brightness: 2, warmth: -2, vividness: 0 });
     assert.equal(bright.maxDimming, 100);
-    assert.equal(bright.colorBase, 55, "brighter still lifts dark colored scenes on a look already at 100 %");
+    assert.equal(bright.colorBase, 59, "brighter still lifts dark colored scenes on a look already at 100 %");
     assert.equal(tuneLook(FILM_LOOKS.horror, { brightness: 0, warmth: -2, vividness: 0 }).whiteTemp, 6500);
     assert.equal(tuneLook(FILM_LOOKS.romance, { brightness: 0, warmth: 2, vividness: 0 }).whiteTemp, 2200);
     const dark = tuneLook({ ...FILM_LOOKS.horror, maxDimming: 20 }, { brightness: -2, warmth: 0, vividness: 0 });
@@ -32,7 +42,17 @@ describe("tuneLook", () => {
   it("keeps a game look's pace", () => {
     const tuned = tuneLook(GAME_LOOKS.shooter, { brightness: -1, warmth: 0, vividness: 1 });
     assert.equal(tuned.pace, "fast");
-    assert.equal(tuned.maxDimming, 90);
+    assert.equal(tuned.maxDimming, 86);
+  });
+
+  it("lowers gray-frame brightness and cools the white output for a saved Animation tuning", () => {
+    const gray = { r: 180, g: 180, b: 180 };
+    const genre = FILM_LOOKS.animation;
+    const tuned = tuneLook(genre, { brightness: -1, warmth: -1, vividness: 0 });
+    const original = calibrate(gray, applyLook(DEFAULT_CALIBRATION, genre));
+    const adjusted = calibrate(gray, applyLook(DEFAULT_CALIBRATION, tuned));
+    assert.deepEqual([original.dimming, original.temp], [72, 4500]);
+    assert.deepEqual([adjusted.dimming, adjusted.temp], [63, 5600]);
   });
 });
 

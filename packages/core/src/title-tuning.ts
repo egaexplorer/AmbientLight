@@ -27,7 +27,7 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
   },
 ];
 
-/** Bump when the prompt or the step sizes change, so cached tunings are asked again. */
+/** Bump when the prompt or reply format changes. Cached steps use the current look adjustments. */
 export const TUNING_VERSION = 1;
 /** The look waits for the answer before the light changes, so keep it short. */
 export const TUNING_TIMEOUT_MS = 10_000;

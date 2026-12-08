@@ -266,10 +266,11 @@ Picked on 2026-11-22 as the core feature. Priority: the core working, with a wri
       those three controls, CLI and desktop app, reason in English. `--no-ai`, cached per title
       ([ARCHITECTURE.md](ARCHITECTURE.md), decision 17). Tested with fakes; live summaries checked for Agak Laen
       (842 characters), Pengabdi Setan, DreadOut and Wednesday (TVmaze)
-- [ ] Verify a live AI answer. Use a valid key to check the configured model (`gemini-3.5-flash-lite` for Gemini)
-      and the app's string-enum schema. Try Pengabdi Setan, Agak Laen, a romance and DreadOut and judge whether the
-      steps and reasons fit. [Test procedure](DEVELOPMENT.md#testing-ai-look-tuning)
-- [ ] Judge a tuned look against its genre look on the real bulb (are ±10 points of brightness and 800 K visible?)
+- [x] Verify a live Gemini answer on Windows (2026-12-08). *Infinity Castle* returned a reason and one step each
+      dimmer and cooler. The owner found the difference too subtle.
+- [x] Increase the AI step sizes on Windows, Android and the CLI. Existing cached answers use the new sizes.
+- [ ] Compare the stronger tuning with its genre look on a real bulb. Try *Grave of the Fireflies* for the demo
+      and verify a live Gemini response on Android. [Test procedure](DEVELOPMENT.md#testing-ai-look-tuning)
 - [ ] Later: let the AI pick the genre when the rules find none (e.g. Petualangan Sherina, "komedi musikal" only in
       its Indonesian summary; Ada Apa Dengan Cinta 2, only "2016 Indonesian teen film"), within the eight looks
 - [ ] Later: read the title from the player, switch looks without restarting

@@ -167,7 +167,7 @@ describe("renderer text", () => {
     const tuning = { brightness: 1, warmth: 0, vividness: -2, reason: "r", by: "AI" } as const;
     assert.equal(tuningText(tuning), "Brighter, much softer");
     assert.equal(tuningText({ ...tuning, brightness: 0, vividness: 0 }), "No change");
-    assert.equal(lookOf({ set: "film", name: "horror", tuning }).maxDimming, 55);
+    assert.equal(lookOf({ set: "film", name: "horror", tuning }).maxDimming, 59);
     assert.ok(sameLook({ set: "film", name: "horror", tuning }, { set: "film", name: "horror" }));
   });
 });

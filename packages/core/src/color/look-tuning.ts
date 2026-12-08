@@ -23,18 +23,18 @@ export const TUNING_WORDS: Readonly<Record<TuningControl, readonly [string, stri
 };
 
 /**
- * What one step changes. Steps are large enough to see on a WiZ bulb, where a few % of dimming is invisible.
- * The color base moves too, so "brighter" still does something on looks that already reach 100 %.
+ * What one step changes. The color base moves too, so "brighter" lifts colorful scenes on looks that already
+ * reach 100 %.
  */
 export const TUNING_STEP_SIZES = {
   /** `maxDimming` points per step. */
-  maxDimming: 10,
+  maxDimming: 14,
   /** `colorBase` points per step. */
-  colorBase: 5,
+  colorBase: 7,
   /** Kelvin per step; warmer is lower. Only white and gray scenes use `whiteTemp`. */
-  whiteTemp: 800,
+  whiteTemp: 1100,
   /** Share of the look's `saturation` per step. */
-  saturation: 0.15,
+  saturation: 0.2,
 } as const;
 
 /** The step a word stands for, or `undefined` for any other text. */

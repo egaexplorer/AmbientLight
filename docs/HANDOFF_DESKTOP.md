@@ -84,8 +84,10 @@ buttons call. See [Measuring the desktop app on the real bulb](DEVELOPMENT.md#me
   bulb, and it works.
 
 For an AI demo, save the Gemini key privately in **Look → AI setup** on the demo PC. Fully quit and reopen under the
-same Windows account. Find a title you haven't tuned before and check that the result shows Gemini and its reason.
-[AI tuning setup](../README.md#ai-tuning-optional)
+same Windows account. Search for **Grave of the Fireflies (1988)** and check the AI reason against the film's
+wartime story. Its genre look is Animation. At 100% brightness, compare the same frame from the opening station
+scene with the Animation chip and the title's AI-tuned look. Search for the title again to return to its cached
+tuning. [AI tuning setup](../README.md#ai-tuning-optional) · [Film synopsis](https://gkids.com/films/grave-of-the-fireflies/)
 
 Still to do:
 
