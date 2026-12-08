@@ -130,9 +130,11 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
   color from `npm run once` for the same picture. BARDI sends up to five updates per second on its own connection.
   **Stop sync**, closing the window or quitting all put the bulbs back the way they were.
 - **Look**: type a film, series or game title (Wikipedia, TVmaze or Wikipedia, as `--film` / `--series` / `--game`)
-  or pick a look. The Game tab shows the game looks, the other tabs the film looks. A look applies at once, also
-  while syncing. With an AI key, a found title's look is [tuned by AI](#ai-tuning-optional): the box under the title
-  says what changed and why, or why the AI wasn't used. Clicking the look's chip goes back to the plain genre look.
+  or pick a look. If there's no exact match and similar titles are available, choose one from **Suggested titles**
+  and select **Apply**. A successful match applies its look, including during sync. The Game tab shows game looks.
+  The other tabs show film looks. With an AI key, a found title's look is [tuned by AI](#ai-tuning-optional).
+  The box under the title says what changed and why, or why the AI wasn't used. Clicking the look's chip goes back
+  to the plain genre look.
   Use **AI setup** below title search to save your API key before the demo.
 - **Brightness setting** on Home runs from 10% to 150%. At 100%, the look runs as designed. A setting of 150%
   gives 1.5× the intended brightness, up to the bulb's 100% maximum. Horror can reach about 23%, 45%, or 68%

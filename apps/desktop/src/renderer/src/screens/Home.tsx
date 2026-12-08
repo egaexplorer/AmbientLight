@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DESIGN_BRIGHTNESS, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING } from "@ambientlight/core";
 import type { AppState, FrameView, LookChoice, TitleKind } from "../../../shared/api";
 import { api } from "../api";
@@ -243,30 +243,41 @@ function LookCard({ state }: { state: AppState | null }) {
   const [mode, setMode] = useState<LookMode>(() => (state?.look?.set === "game" ? "game" : "film"));
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; similar?: string[] }>();
+  const [suggestion, setSuggestion] = useState("");
+  const titleInput = useRef<HTMLInputElement>(null);
   const look = state?.look ?? null;
 
-  async function find(event: FormEvent) {
-    event.preventDefault();
-    if (mode === "pick") return;
+  function clearFeedback() {
+    setFeedback(undefined);
+    setSuggestion("");
+  }
+
+  async function find(title: string) {
+    if (mode === "pick" || searching) return;
+    titleInput.current?.focus();
+    setQuery(title);
     setSearching(true);
-    setMessage(null);
+    clearFeedback();
     try {
-      const result = await api.findTitle(mode, query);
-      if (!result.ok) setMessage(titleErrorText(mode, query, result));
+      const result = await api.findTitle(mode, title);
+      if (!result.ok) {
+        const similar = result.code === "not-found" ? [...new Set(result.similar.filter(Boolean))].slice(0, 4) : [];
+        setFeedback({ text: titleErrorText(mode, title, { ...result, similar }), similar });
+      }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
+      setFeedback({ text: error instanceof Error ? error.message : String(error) });
     } finally {
       setSearching(false);
     }
   }
 
   async function pick(choice: LookChoice | null) {
-    setMessage(null);
+    clearFeedback();
     try {
       await api.setLook(choice);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
+      setFeedback({ text: error instanceof Error ? error.message : String(error) });
     }
   }
 
@@ -285,11 +296,12 @@ function LookCard({ state }: { state: AppState | null }) {
             key={id}
             type="button"
             aria-pressed={mode === id}
+            disabled={searching}
             onClick={() => {
               setMode(id);
-              setMessage(null);
+              clearFeedback();
             }}
-            className={`cursor-pointer rounded-[7px] px-3.5 py-2 text-[13px] font-semibold ${mode === id ? "bg-[#2a2c31] text-ink-strong" : "text-[#a7aab2] hover:text-ink"}`}
+            className={`cursor-pointer rounded-[7px] px-3.5 py-2 text-[13px] font-semibold disabled:cursor-default ${mode === id ? "bg-[#2a2c31] text-ink-strong" : "text-[#a7aab2] hover:text-ink"}`}
           >
             {label}
           </button>
@@ -297,16 +309,24 @@ function LookCard({ state }: { state: AppState | null }) {
       </div>
 
       {mode !== "pick" && (
-        <form onSubmit={(e) => void find(e)} className="flex flex-wrap items-end gap-2.5">
-          <div className="flex flex-[1_1_280px] flex-col gap-1.5">
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          void find(query);
+        }} className="flex flex-wrap items-end gap-2.5">
+          <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1.5">
             <label htmlFor="title-in" className="text-xs text-muted">
               {TITLE_FIELD[mode].label}
             </label>
             <input
               id="title-in"
+              ref={titleInput}
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              readOnly={searching}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                clearFeedback();
+              }}
               placeholder={TITLE_FIELD[mode].placeholder}
               maxLength={200}
               className="h-11 rounded-[9px] border border-field-line bg-field px-3.5 text-sm text-ink placeholder:text-[#7d8089]"
@@ -318,10 +338,27 @@ function LookCard({ state }: { state: AppState | null }) {
         </form>
       )}
 
-      {message && (
+      {feedback && (
         <p role="alert" className="m-0 text-[13px] text-warn">
-          {message}
+          {feedback.text}
         </p>
+      )}
+
+      {!!feedback?.similar?.length && (
+        <div className="flex flex-wrap items-end gap-2.5">
+          <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1.5 text-xs text-muted">
+            Suggested titles
+            <select
+              value={suggestion}
+              onChange={(event) => setSuggestion(event.target.value)}
+              className="h-11 w-full truncate rounded-[9px] border border-field-line bg-field px-3 text-sm text-ink scheme-dark"
+            >
+              <option value="" disabled>Choose a title</option>
+              {feedback.similar.map((title) => <option key={title} value={title}>{title}</option>)}
+            </select>
+          </label>
+          <Button disabled={!suggestion || searching} onClick={() => void find(suggestion)}>Apply</Button>
+        </div>
       )}
 
       {mode !== "pick" && <AiSetup />}
@@ -364,8 +401,9 @@ function LookCard({ state }: { state: AppState | null }) {
               key={chip.label}
               type="button"
               aria-pressed={selected}
+              disabled={searching}
               onClick={() => void pick(chip.look)}
-              className={`flex min-h-14 cursor-pointer flex-col gap-0.5 rounded-[10px] border-2 px-3 py-2.5 text-left ${
+              className={`flex min-h-14 cursor-pointer flex-col gap-0.5 rounded-[10px] border-2 px-3 py-2.5 text-left disabled:cursor-default ${
                 selected ? "border-ink bg-[#22242a]" : "border-[#2e3036] bg-[#141518] hover:border-control-line"
               }`}
             >

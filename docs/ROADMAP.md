@@ -206,11 +206,11 @@ Android TV follows phone acceptance. See the [landscape design study and remote 
       Confirm the result by readback. Show which bulbs failed or could not confirm and require a fresh action to retry.
       Prevent direct writes during sync startup and Stop restoration. The next Start should snapshot the adjusted
       bulb state so Stop brings the room back to that brightness.
-- [ ] **Let Windows users choose a similar title.** When a film, series, or game search has no exact match, show
-      the returned suggestions as selectable results in the desktop app, following Android's title search.
-      Selecting a suggestion searches that title in the same category. Keep the current look until a title is matched.
-      Check keyboard selection, titles that differ by year, empty suggestions, and provider errors.
-      [Windows lookup and Apply](UI_REUSE_PLAN.md#windows-lookup-and-apply)
+- [x] **Let Windows users choose a similar title.** After a film, series, or game lookup misses, the Look card
+      shows available suggestions in a dropdown. Choose a title and select **Apply** to look it up in the same
+      category. The current look stays active until a match succeeds. Verified keyboard selection, titles that
+      differ by year, empty suggestions, and lookup errors with mock results.
+      [Desktop UI design](UI_DESIGN.md#built-so-far-2026-11-23)
 
 ## Later ideas
 

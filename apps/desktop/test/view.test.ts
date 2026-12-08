@@ -112,11 +112,10 @@ describe("renderer text", () => {
 
   it("words lookup failures for the app instead of the CLI", () => {
     const text = titleErrorText("film", "Dune ", { ok: false, code: "not-found", message: "", similar: ["Dune Part Two"] });
-    assert.match(text, /No film called “Dune” found\. Close: “Dune Part Two”\./);
-    assert.doesNotMatch(text, /--/);
+    assert.equal(text, "No exact match for “Dune”. Choose a suggested title or pick a look below.");
     assert.match(titleErrorText("series", "x", { ok: false, code: "rate-limited", message: "", similar: [], retryAfterS: 7 }), /TVmaze .* 7 s/);
     const game = titleErrorText("game", "Doom", { ok: false, code: "not-found", message: "", similar: [] });
-    assert.match(game, /No game called “Doom” found\. .*“Doom \(2016\)”, or pick a look below\./);
+    assert.match(game, /No exact match for “Doom”\. .*“Doom \(2016\)”, or pick a look below\./);
     assert.match(titleErrorText("game", "x", { ok: false, code: "offline", message: "", similar: [] }), /Wikipedia/);
   });
 

@@ -155,16 +155,20 @@ interface TvShow {
   summary?: string | null;
 }
 
+function seriesTitle(show: TvShow): string {
+  return printable(`${show.name}${show.premiered ? ` (${show.premiered.slice(0, 4)})` : ""}`);
+}
+
 export function pickSeries(body: unknown, input: string): { found?: TitleInfo; similar: string[] } {
   const shows = (body as Array<{ show: TvShow }>).map((entry) => entry.show);
   const { name, year } = splitYear(input);
-  const similar = shows.map((show) => printable(show.name));
+  const similar = shows.map(seriesTitle);
   const show = shows.find((s) => normalizeTitle(s.name) === normalizeTitle(name) && (!year || s.premiered?.startsWith(year)));
   if (!show) return { similar };
   return {
     similar,
     found: {
-      title: printable(`${show.name}${show.premiered ? ` (${show.premiered.slice(0, 4)})` : ""}`),
+      title: seriesTitle(show),
       genres: printable([show.type ?? "", ...(show.genres ?? [])].join(" ")),
       source: "TVmaze (CC BY-SA 4.0)",
       url: printable(show.url),

@@ -3,6 +3,12 @@ import type { AiKeyStatus, AmbientApi, AppState, FrameView, LookChoice, Shortcut
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS } from "../../shared/shortcuts";
 import { lookOf } from "./model/looks";
 
+const TITLE_SUGGESTIONS = {
+  film: { query: "pengabdi", similar: ["Pengabdi Setan"] },
+  series: { query: "utopi", similar: ["Utopia (2013)", "Utopia (2020)"] },
+  game: { query: "dread", similar: ["DreadOut"] },
+};
+
 /** The top brightness the main process would report (default calibration: 10–100 %). */
 function capFor(brightness: number, look: LookChoice | null): number {
   const calibration = look ? applyLook(DEFAULT_CALIBRATION, lookOf(look)) : DEFAULT_CALIBRATION;
@@ -84,6 +90,9 @@ export function createMockApi(): AmbientApi {
     },
     findTitle: async (kind, title) => {
       await wait(500);
+      const query = title.trim().toLowerCase();
+      const sample = TITLE_SUGGESTIONS[kind];
+      const series = kind === "series" ? sample.similar.find((name) => name.toLowerCase() === query) : undefined;
       const source = { source: "Wikipedia (CC BY-SA 4.0)", url: "https://en.wikipedia.org/" };
       let look: LookChoice | undefined;
       if (kind !== "game" && /setan|satan/i.test(title)) {
@@ -106,12 +115,14 @@ export function createMockApi(): AmbientApi {
         look = { set: "game", name: "horror", title: "DreadOut", genres: "2014 survival horror", ...source };
       } else if (kind === "game" && /valorant/i.test(title)) {
         look = { set: "game", name: "shooter", title: "Valorant", genres: "2020 first-person tactical hero shooter", ...source };
+      } else if (series) {
+        look = { set: "film", name: "thriller", title: series, genres: "Thriller", source: "TVmaze (CC BY-SA 4.0)", url: "https://www.tvmaze.com/" };
       }
       if (look) {
         set({ look, brightnessCap: capFor(state.brightness, look) });
         return { ok: true, look };
       }
-      return { ok: false, code: "not-found", message: `No ${kind} called "${title}" found.`, similar: [] };
+      return { ok: false, code: "not-found", message: `No ${kind} called "${title}" found.`, similar: query === sample.query ? sample.similar : [] };
     },
     setLook: async (look) => set({ look, brightnessCap: capFor(state.brightness, look) }),
     setBrightness: async (brightness) => set({ brightness, brightnessCap: capFor(brightness, state.look) }),

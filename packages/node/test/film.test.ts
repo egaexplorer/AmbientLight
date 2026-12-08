@@ -70,4 +70,29 @@ describe("lookForTitle", () => {
     const close = answer(page("Dune Part Two", "Dune Part Two is a 2024 science fiction film."));
     await assert.rejects(lookForTitle("film", "Dune", close, cache), (error: TitleError) => error.similar[0] === "Dune Part Two");
   });
+
+  it("uses the premiere year in series suggestions to resolve the selected version", async () => {
+    const response = answer([
+      { show: { name: "Utopia", premiered: "2013-01-15", genres: ["Drama"], url: "https://www.tvmaze.com/shows/1" } },
+      { show: { name: "Utopia", premiered: "2020-09-25", genres: ["Thriller"], url: "https://www.tvmaze.com/shows/2" } },
+    ]);
+    await assert.rejects(lookForTitle("series", "Utopi", response, cache), {
+      code: "not-found",
+      similar: ["Utopia (2013)", "Utopia (2020)"],
+    });
+    const match = await lookForTitle("series", "Utopia (2020)", response, cache);
+    assert.equal(match.info.title, "Utopia (2020)");
+    assert.equal(match.name, "thriller");
+  });
+
+  it("can search again using a game's full suggested title", async () => {
+    const response = answer(page("Doom (2016 video game)", "Doom is a 2016 first-person shooter video game developed by id Software."));
+    await assert.rejects(lookForTitle("game", "Doo", response, cache), {
+      code: "not-found",
+      similar: ["Doom (2016 video game)"],
+    });
+    const match = await lookForTitle("game", "Doom (2016 video game)", response, cache);
+    assert.equal(match.info.title, "Doom (2016 video game)");
+    assert.equal(match.name, "shooter");
+  });
 });

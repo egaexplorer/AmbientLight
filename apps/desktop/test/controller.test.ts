@@ -60,6 +60,10 @@ function setup(config: Partial<AppConfig> = { bulbs: [BULB], smoothing: 1 }) {
         const info = { title: "Sintel", genres: "2010 animated fantasy short", ...source };
         return { set: "film", name: "animation", look: FILM_LOOKS.animation, info, aiError: "Gemini HTTP 429: quota" };
       }
+      if (kind === "film" && title === "Dune Part Two") {
+        const info = { title, genres: "2024 science fiction", ...source };
+        return { set: "film", name: "scifi", look: FILM_LOOKS.scifi, info };
+      }
       if (kind === "game" && title === "Valorant") {
         const info = { title: "Valorant", genres: "2020 first-person tactical hero shooter", ...source };
         return { set: "game", name: "shooter", look: GAME_LOOKS.shooter, info };
@@ -172,11 +176,25 @@ describe("AppController", () => {
     assert.equal(failed.look.tuning, undefined);
   });
 
-  it("returns lookup failures with their code", async () => {
-    const { controller } = setup();
-    const result = await controller.findTitle("film", "Dune");
-    assert.deepEqual(result, { ok: false, code: "not-found", message: "No film", similar: ["Dune Part Two"] });
-    assert.equal(controller.getState().look, null);
+  it("keeps the current look on a miss and applies a matched suggestion during sync", async () => {
+    const { controller, frames } = setup();
+    const current = { set: "film", name: "horror" } as const;
+    await controller.setLook(current);
+    await controller.startSync();
+    try {
+      const result = await controller.findTitle("film", "Dune");
+      assert.deepEqual(result, { ok: false, code: "not-found", message: "No film", similar: ["Dune Part Two"] });
+      assert.deepEqual(controller.getState().look, current);
+      await until(() => frames.at(-1)?.bulbText.includes("dim 45 %") === true);
+
+      assert.ok(!result.ok);
+      const matched = await controller.findTitle("film", result.similar[0]!);
+      assert.ok(matched.ok);
+      assert.equal(controller.getState().look?.title, "Dune Part Two");
+      await until(() => frames.at(-1)?.bulbText.includes("dim 85 %") === true);
+    } finally {
+      await controller.stopSync();
+    }
   });
 
   it("finds bulbs and saves the chosen ones", async () => {

@@ -46,10 +46,10 @@ export function titleErrorText(kind: TitleKind, title: string, result: Extract<T
     case "rate-limited":
       return `${SERVICE[kind]} is limiting lookups. Try again in ${result.retryAfterS ?? 60} s, or pick a look below.`;
     case "not-found": {
-      const similar = result.similar.slice(0, 3).map((t) => `“${t}”`).join(", ");
-      const found = `No ${kind} called “${title.trim()}” found.${similar ? ` Close: ${similar}.` : ""} `;
+      const found = `No exact match for “${title.trim()}”. `;
+      if (result.similar.length) return `${found}Choose a suggested title or pick a look below.`;
       if (kind === "game") return `${found}Use the full title, add the year like “Doom (2016)”, or pick a look below.`;
-      return `${found}Use the full title, add the year like “Dune (1984)”, or switch to ${kind === "film" ? "Series" : "Film"}.`;
+      return `${found}Try the full title or add a year in parentheses. You can also switch to ${kind === "film" ? "Series" : "Film"} or pick a look below.`;
     }
     case "no-genre":
       return "Found it, but its description names no genre the looks know. Pick a look below.";
