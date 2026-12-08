@@ -79,6 +79,8 @@ Use the Android CLI to inspect UI structure (`android layout --device $serial`) 
 
 The Android headless task and Windows controller tests use four simulated WiZ addresses with distinct starting states. They verify delivery of the same captured color and per-address restoration. Android also covers one failed restore readback, a missing startup reply, Stop during startup, and migration from a saved single bulb.
 
+On December 8, 2026, `npm run check` passed 301 tests. `npm run android:typecheck` and Gradle `:app:testDebugUnitTest` and `:app:assembleRelease` passed. The Android 1.6.4 APK (build 11) passed signature verification. The copy on Drive matches the local SHA-256 `69544e594dbbfd2f0a385d7d31a8eb9f41837068e8202cdbb65e32c565ccc5a6`. [Android test APK](PROJECT_GUIDE.md#project-files-on-google-drive)
+
 For physical acceptance, record four WiZ addresses and each bulb’s starting state using the procedure above. Run Windows and Android separately. Select four bulbs, restart the app to confirm the selection persisted, then share a changing screen and check all four lights. Stop and compare each bulb’s readback with its own starting state. On Android, repeat with playback in another app and Stop from the notification. Record physical results separately from the simulated tests.
 
 ## Image quality and performance

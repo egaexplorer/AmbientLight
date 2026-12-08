@@ -75,7 +75,7 @@ function setup(config: Partial<AppConfig> = { bulbs: [BULB], smoothing: 1 }) {
     discoverMs: 30,
   };
   const controller = new AppController(platform, { state: (s) => states.push(s), frame: (f) => frames.push(f) });
-  return { controller, sockets, capturers, saved, states, frames };
+  return { controller, platform, sockets, capturers, saved, states, frames };
 }
 
 const until = async (check: () => boolean, ms = 2000): Promise<void> => {

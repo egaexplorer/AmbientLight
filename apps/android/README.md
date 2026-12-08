@@ -1,6 +1,6 @@
 # Android test app
 
-The standalone APK (version 1.6.3, code 10) syncs one WiZ bulb with the screen. Join the same LAN and enable WiZ local communication and Allow All Control.
+The standalone APK (version 1.6.4, build 11) syncs selected WiZ bulbs with the same screen color. An upgrade keeps your saved bulb and tuning. Join the same LAN and enable WiZ local communication and Allow All Control. [Test APK downloads](../../docs/PROJECT_GUIDE.md#project-files-on-google-drive)
 
 ## Run on Windows
 
