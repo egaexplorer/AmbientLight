@@ -1,8 +1,10 @@
-import type {RemoteInfo, UdpSocket} from '@ambientlight/core';
+import {MAX_WIZ_BULBS, type RemoteInfo, type UdpSocket} from '@ambientlight/core';
 import udp, {type Buffer} from 'react-native-udp';
 
 export async function openSocket(): Promise<UdpSocket> {
   const socket = udp.createSocket({type: 'udp4'});
+  // Each bulb has a reply listener during parallel snapshots and restore readback.
+  socket.setMaxListeners(MAX_WIZ_BULBS);
   const close = () => new Promise<void>((resolve, reject) => {
     socket.once('error', reject);
     socket.close(() => { socket.removeListener('error', reject); resolve(); });

@@ -31,19 +31,19 @@ Build the core, then run `apps/android/android/gradlew.bat -p apps/android/andro
 
 ## Automatic discovery
 
-Open **Choose bulb** on first use, or the bulb card on Home. Tap **Find bulbs** and select a result, or enter its IPv4 address. **Test and use this bulb** briefly changes the light and checks restoration before saving the address. After an empty search, retry discovery or use manual entry. To reach the host LAN behind emulator NAT, launch with its current broadcast address, for example `adb -s emulator-5554 shell am start -S -W -n com.ambientlight/.MainActivity --es lanBroadcast 192.168.31.255`. Physical phones use their own network interfaces.
+Open **Choose bulbs** on first use, or the **WiZ bulbs** card on Home. Tap **Find bulbs** and select a result, or enter its IPv4 address. **Test and add bulb** briefly changes that light and verifies restoration before adding it to the selection. Repeat for each bulb, then tap **Use _N_ WiZ bulbs** to save. You can remove individual bulbs and save the updated list. Android accepts up to 16 distinct WiZ addresses. If discovery comes back empty, retry or use manual entry. To reach the host LAN behind emulator NAT, launch with its current broadcast address, for example `adb -s emulator-5554 shell am start -S -W -n com.ambientlight/.MainActivity --es lanBroadcast 192.168.31.255`. Physical phones use their own network interfaces.
 
 The APK targets SDK 36. On the standard API 37 emulator this uses the existing Internet permission for LAN traffic. If Android reports a permission error, the setup screen offers app settings and retry. Revisit runtime LAN permission when raising the target SDK. [Android local network permission](https://developer.android.com/privacy-and-security/local-network-permission)
 
 ## Live sync
 
-Select a discovered bulb or enter its current IPv4 address. Tap **Start sync** and choose what to share in Android’s screen-sharing dialog. Choose **Share entire screen** to follow the screen as you switch between apps. When the controls say the bulb is syncing, open the app you want to follow. The APK contains the JavaScript bundle.
+Tap **Start sync** and choose what to share in Android’s screen-sharing dialog. Choose **Share entire screen** to follow the screen as you switch between apps. Every selected bulb follows the same color. If Android can’t read a selected bulb’s starting state, it shows the IP address and cancels startup before sending colors. The APK contains the JavaScript bundle.
 
-Reopen I'm bien light to see the running session. Tap **Stop sync**, use **Stop** in the ongoing notification, or end sharing with the Android sharing indicator. Turning the screen off also ends sync. The app stops sending colors, sends the bulb’s saved state, and checks the next bulb reply before confirming restoration. If the controls say it could not verify the bulb, check the bulb in the WiZ app. Force-stopping the app can interrupt restoration. Allow notifications to see the app’s Stop action. [Android test plan](../../docs/ANDROID_TEST_PLAN.md#prepare-two-test-targets)
+Reopen I'm bien light to see the running session. Tap **Stop sync**, use **Stop** in the ongoing notification, or end sharing with the Android sharing indicator. Turning the screen off also ends sync. The app sends each bulb its saved state and checks each reply. If restoration needs checking, Home lists the affected IPs, including after relaunch. Force-stopping the app can interrupt restoration. Allow notifications to see the app’s Stop action. [Android test plan](../../docs/ANDROID_TEST_PLAN.md#prepare-two-test-targets)
 
 ## Diagnostics
 
-Open **Choose bulb → Capture diagnostics → Start screen capture** to inspect the latest packed frame dimensions and center RGB without driving a bulb.
+Open **Choose bulbs → Capture diagnostics → Start screen capture** to inspect the latest packed frame dimensions and center RGB without driving a bulb.
 
 ## Looks and tuning
 

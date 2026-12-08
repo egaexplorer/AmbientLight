@@ -1,8 +1,9 @@
 # I'm bien light: Screen Sync
 
-Turn a Philips WiZ smart bulb into an ambient backlight for your Windows PC or Android screen.
+Turn Philips WiZ smart bulbs into ambient backlights for your Windows PC or Android screen. Select up to 16
+WiZ bulbs in either app to follow the same screen color in one session.
 The Windows Desktop app also supports a BARDI 12W Wi-Fi RGBWW bulb through Tuya 3.5.
-I'm bien light captures the screen, works out its average color, and sends it straight to the bulb
+I'm bien light captures the screen, works out its average color, and sends it straight to the selected bulbs
 over your local network (UDP port 38899). Screen sync doesn't need a cloud service or extra hardware.
 With a title, [film looks](#film-looks) give the light the mood of the film's genre (one internet lookup at the start),
 and [game looks](#game-looks) do the same for games, also setting how fast the light reacts. With a free Gemini or Groq
@@ -125,7 +126,7 @@ npm run desktop
 If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/DEVELOPMENT.md#the-desktop-app).
 
 - **Find bulbs** searches for WiZ like `npm run discover`. **Blink** flashes a WiZ bulb twice and puts it back.
-  You can also add a WiZ bulb by IP.
+  Check the bulbs you want to sync and apply the selection. You can also add bulbs by IP.
 - **Start sync** captures with the same GDI helper as the CLI. WiZ matched `npm run sync` at 20 FPS and the
   color from `npm run once` for the same picture. BARDI sends up to five updates per second on its own connection.
   **Stop sync**, closing the window or quitting all put the bulbs back the way they were.

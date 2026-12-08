@@ -51,7 +51,7 @@ class CaptureService : Service() {
     @Volatile internal var phase = "starting"
         private set
     internal val runId = ++nextRunId
-    internal var host: String? = null
+    internal var hosts: List<String> = emptyList()
         private set
     private var taskStarted = false
     private var finishing = false
@@ -88,7 +88,7 @@ class CaptureService : Service() {
         }
         if (projection != null || finishing) return START_NOT_STICKY
         try {
-            host = intent.getStringExtra("host")
+            hosts = intent.getStringArrayListExtra("hosts").orEmpty()
             val manager = getSystemService(NotificationManager::class.java)
             val builder = if (Build.VERSION.SDK_INT >= 26) {
                 manager.createNotificationChannel(NotificationChannel("capture", "Screen capture", NotificationManager.IMPORTANCE_LOW))
@@ -96,7 +96,11 @@ class CaptureService : Service() {
             } else Notification.Builder(this)
             val stop = PendingIntent.getService(this, 1, Intent(this, CaptureService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
             val controls = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-            val text = if (host == null) "Screen capture is running" else "Screen sync with ${host}"
+            val text = when (hosts.size) {
+                0 -> "Screen capture is running"
+                1 -> "Screen sync with ${hosts.single()}"
+                else -> "Screen sync with ${hosts.size} WiZ bulbs"
+            }
             startForeground(14, builder.setSmallIcon(R.drawable.ic_sync)
                 .setContentTitle("I'm bien light").setContentText(text).setContentIntent(controls)
                 .setOngoing(true).addAction(android.R.drawable.ic_media_pause, "Stop", stop).build())
@@ -127,16 +131,16 @@ class CaptureService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startSync(address: String) {
+    private fun startSync() {
         val context = (application as MainApplication).reactHost.currentReactContext
         check(context != null && context.hasActiveReactInstance()) { "Could not start the screen sync task." }
         val data = Arguments.createMap().apply {
             putInt("runId", runId)
-            putString("host", address)
+            putArray("hosts", Arguments.fromList(hosts))
             putString("settings", getSharedPreferences("controls", MODE_PRIVATE).getString("settings", null))
         }
         // Android may kill the process before JS can record a restore result.
-        getSharedPreferences("controls", MODE_PRIVATE).edit().putString("pendingRestore", address).apply()
+        getSharedPreferences("controls", MODE_PRIVATE).edit().putString("pendingRestore", hosts.joinToString()).apply()
         HeadlessJsTaskContext.getInstance(context).startTask(HeadlessJsTaskConfig(TASK, data, 0, true))
         taskStarted = true
     }
@@ -156,7 +160,7 @@ class CaptureService : Service() {
         syncDetail = detail
     }
 
-    internal fun requestStop(detail: String = if (host == null) "Screen capture stopped." else "Screen sync stopped.") {
+    internal fun requestStop(detail: String = if (hosts.isEmpty()) "Screen capture stopped." else "Screen sync stopped.") {
         if (phase == "stopping") return
         stopDetail = detail
         phase = "stopping"
@@ -166,14 +170,17 @@ class CaptureService : Service() {
         if (!taskStarted) finish(stopDetail)
     }
 
-    internal fun finish(detail: String, restoration: String = "none") {
+    internal fun finish(detail: String, restoration: String = "none", unconfirmed: List<String> = emptyList()) {
         if (finishing) return
         finishing = true
         phase = "stopping"
         lastDetail = detail
         lastRestoration = restoration
-        if (host != null && restoration != "unconfirmed") {
-            getSharedPreferences("controls", MODE_PRIVATE).edit().remove("pendingRestore").apply()
+        if (taskStarted) {
+            val settings = getSharedPreferences("controls", MODE_PRIVATE).edit()
+            if (unconfirmed.isEmpty()) settings.remove("pendingRestore")
+            else settings.putString("pendingRestore", unconfirmed.joinToString())
+            settings.apply()
         }
         stopSelf()
     }
@@ -184,7 +191,7 @@ class CaptureService : Service() {
         val status = when {
             phase == "stopping" -> "Stopping screen sync…"
             syncDetail.isNotEmpty() -> syncDetail
-            host != null && taskStarted -> "Reading bulb state…"
+            taskStarted -> "Reading WiZ bulb states…"
             else -> null
         }
         return listOfNotNull(status, image).joinToString("\n").ifEmpty { "Waiting for a screen frame…" }
@@ -230,8 +237,7 @@ class CaptureService : Service() {
                             frame = packed
                             if (first) {
                                 handler.removeCallbacks(firstFrameTimeout)
-                                val address = host
-                                if (address == null) phase = "running" else startSync(address)
+                                if (hosts.isEmpty()) phase = "running" else startSync()
                             }
                         }
                     } catch (e: Exception) {
@@ -263,7 +269,7 @@ class CaptureService : Service() {
         projection?.stop()
         frame = null
         if (!finishing) {
-            lastDetail = if (taskStarted) "Screen sharing ended. Check the bulb in the WiZ app." else "Screen capture stopped."
+            lastDetail = if (taskStarted) "Screen sharing ended. Check ${hosts.joinToString()} in the WiZ app." else "Screen capture stopped."
             lastRestoration = if (taskStarted) "unconfirmed" else "none"
         }
         instance = null
@@ -272,7 +278,7 @@ class CaptureService : Service() {
     }
 
     override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<String>) {
-        writer.println("run=$runId phase=$phase host=$host")
+        writer.println("run=$runId phase=$phase hosts=${hosts.joinToString()}")
         writer.println(detail())
     }
 }

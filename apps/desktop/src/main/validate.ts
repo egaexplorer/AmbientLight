@@ -1,4 +1,4 @@
-import { GAME_LOOK_NAMES, type GameLookName, LOOK_NAMES, type LookName } from "@ambientlight/core";
+import { GAME_LOOK_NAMES, type GameLookName, LOOK_NAMES, type LookName, MAX_WIZ_BULBS } from "@ambientlight/core";
 import { RANGES, UserError } from "@ambientlight/node";
 import type { BardiSetup, LookChoice, TitleKind } from "../shared/api";
 
@@ -6,7 +6,6 @@ import type { BardiSetup, LookChoice, TitleKind } from "../shared/api";
 // or the config file.
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-const MAX_BULBS = 16;
 const MAX_TITLE = 200;
 const MAX_TEXT = 500;
 
@@ -19,7 +18,7 @@ export function checkIp(value: unknown): string {
 
 export function checkBulbList(value: unknown): string[] {
   if (!Array.isArray(value)) throw new UserError("Expected a list of bulb IP addresses");
-  if (value.length > MAX_BULBS) throw new UserError(`At most ${MAX_BULBS} bulbs are supported`);
+  if (value.length > MAX_WIZ_BULBS) throw new UserError(`At most ${MAX_WIZ_BULBS} bulbs are supported`);
   return [...new Set(value.map(checkIp))];
 }
 

@@ -184,7 +184,10 @@ Android TV follows phone acceptance. See the [landscape design study and remote 
 - [ ] Compare 10 and 20 FPS sync on a physical Android phone with a real bulb; measure sustained frame rate,
       latency, heat and stalls before deciding whether to raise the Android default. [Test plan](ANDROID_TEST_PLAN.md#image-quality-and-performance)
 - [x] Android 6.1 adds title lookup, cached offline matches and optional tap-to-tune AI through Preview and apply. [Development and acceptance](ANDROID_DEVELOPMENT_PLAN.md#milestones) · [UI/UX principles for new features](ANDROID_UI_UX.md#android-uiux-principles)
-- [ ] Multiple bulbs with selection and verified restoration per bulb.
+- [x] Select multiple WiZ bulbs and verify restoration per bulb on Android. The Android headless sync task and
+      Windows controller passed four-bulb tests with simulated replies. [Test coverage](ANDROID_TEST_PLAN.md#four-bulb-sync)
+- [ ] Run four physical WiZ bulbs together on Windows and Android. Verify the saved selection, live colors and
+      individual restoration, including Android background sync and notification Stop.
 - [x] Change looks and sync brightness during playback. [Milestone 6 results](ANDROID_TEST_PLAN.md#milestone-6--phone-controls)
 - [ ] Show screen average, dominant hue and output together in diagnostics.
 - [ ] Expose advanced calibration separately from everyday brightness and response.
@@ -214,8 +217,8 @@ Android TV follows phone acceptance. See the [landscape design study and remote 
 
 ## Later ideas
 
-- Multi-zone: several bulbs mapped to screen regions (left/right/top), like Hyperion edge mapping
-  (HyperHDR's WiZ driver maps one zone per bulb)
+- [ ] **Assign WiZ bulbs to screen areas.** On Windows and Android, show a simple 2×2 grid over the captured
+      screen or app. Let each bulb follow one quadrant. Bulbs with no assignment follow the full screen.
 - Audio-reactive mode (WASAPI loopback, see MihirGupta07/wiz-sync)
 - TV sources that screen capture can't reach: an HDMI capture device between the source and the TV, read like a
   webcam, as dedicated sync boxes do. Untested here

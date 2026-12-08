@@ -9,7 +9,7 @@ import android.util.Base64
 import com.facebook.react.bridge.*
 
 class CaptureModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
-    private data class Start(val host: String?, val promise: Promise)
+    private data class Start(val hosts: ArrayList<String>, val promise: Promise)
     private var pending: Start? = null
     private val listener = object : BaseActivityEventListener() {
         override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
@@ -22,7 +22,7 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
             }
             try {
                 val command = Intent(context, CaptureService::class.java).putExtra("grant", data)
-                    .putExtra("host", request.host)
+                    .putStringArrayListExtra("hosts", request.hosts)
                 CaptureService.launching = true
                 if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(command) else context.startService(command)
                 request.promise.resolve(null)
@@ -46,14 +46,14 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
         if (saved) promise.resolve(null) else promise.reject("SETTINGS_SAVE", "Could not save controls.")
     }
 
-    @ReactMethod fun start(host: String?, promise: Promise) {
+    @ReactMethod fun start(hosts: ReadableArray?, promise: Promise) {
         UiThreadUtil.runOnUiThread {
             val activity = context.currentActivity
             if (activity == null || pending != null || CaptureService.launching || CaptureService.instance != null) {
                 promise.reject("BUSY", "Open the app to start a new capture.")
                 return@runOnUiThread
             }
-            pending = Start(host, promise)
+            pending = Start(ArrayList(hosts?.toArrayList()?.filterIsInstance<String>().orEmpty()), promise)
             try {
                 val manager = activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 activity.startActivityForResult(manager.createScreenCaptureIntent(), 7124)
@@ -84,11 +84,11 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
                     service != null -> service.detail()
                     CaptureService.launching -> "Starting screen capture…"
                     interrupted != null && CaptureService.lastRestoration != "unconfirmed" ->
-                        "Restoration was not confirmed for $interrupted. Check the bulb in the WiZ app."
+                        "Restoration was not confirmed for $interrupted. Check the WiZ app."
                     else -> CaptureService.lastDetail
                 }
                 putString("detail", detail)
-                putString("host", service?.host)
+                putArray("hosts", Arguments.fromList(service?.hosts.orEmpty()))
                 putInt("runId", service?.runId ?: 0)
                 putString("lastColor", service?.lastColor)
                 putString("restoration", if (interrupted != null) "unconfirmed" else if (service == null) CaptureService.lastRestoration else "none")
@@ -120,9 +120,10 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
         }
     }
 
-    @ReactMethod fun finishSync(runId: Int, detail: String, restoration: String, promise: Promise) {
+    @ReactMethod fun finishSync(runId: Int, detail: String, restoration: String, unconfirmed: ReadableArray, promise: Promise) {
         UiThreadUtil.runOnUiThread {
-            CaptureService.instance?.takeIf { it.runId == runId }?.finish(detail, restoration)
+            CaptureService.instance?.takeIf { it.runId == runId }
+                ?.finish(detail, restoration, unconfirmed.toArrayList().filterIsInstance<String>())
             promise.resolve(null)
         }
     }

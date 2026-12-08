@@ -1,9 +1,8 @@
-import {previewRgb, SyncSession, WizLight, type ScreenCapturer, type SetPilotParams, type WizColor} from '@ambientlight/core';
+import {previewRgb, SyncSession, WizLight, type ScreenCapturer, type UdpSocket, type WizColor} from '@ambientlight/core';
 import {Buffer} from 'buffer';
-import {snapshot, verifyBulbRestore} from './testBulb';
-import {capture, type CaptureStatus} from './screenCapture';
+import {snapshot, verifyBulbRestore} from './bulbState';
+import type {capture, CaptureStatus} from './screenCapture';
 import {optionsFor, readSettings, type Settings} from './settings';
-import {openSocket} from './udp';
 
 class CaptureStopped extends Error {}
 
@@ -18,27 +17,33 @@ export async function updateRunning(runId: number, settings: Settings) {
   }
 }
 
-export async function runSync({runId, host, settings}: {runId: number; host: string; settings: string | null}) {
+export async function runSync(
+  {runId, hosts, settings}: {runId: number; hosts: readonly string[]; settings: string | null},
+  bridge: Pick<typeof capture, 'waitForStop' | 'latestFrame' | 'updateSync' | 'finishSync'>,
+  openSocket: () => Promise<UdpSocket>,
+) {
+  const target = hosts.length === 1 ? hosts[0] : `${hosts.length} WiZ bulbs`;
   let stopping = false;
+  let colorAttempted = false;
   let detail = 'Screen sync stopped.';
   let restoration: CaptureStatus['restoration'] = 'none';
-  const stop = capture.waitForStop(runId).then(reason => {
+  let unconfirmed: readonly string[] = [];
+  const stop = bridge.waitForStop(runId).then(reason => {
     stopping = true;
     if (current?.runId === runId) current = undefined;
     detail = reason;
   });
   const capturer: ScreenCapturer = {
     async capture() {
-      const frame = await capture.latestFrame(runId);
-      if (!frame) throw new CaptureStopped();
+      if (stopping) throw new CaptureStopped();
+      const frame = await bridge.latestFrame(runId);
+      if (!frame || stopping) throw new CaptureStopped();
       return {data: Buffer.from(frame.rgba, 'base64'), width: frame.width, height: frame.height, channels: 4};
     },
   };
 
-  let socket: Awaited<ReturnType<typeof openSocket>> | undefined;
-  let light: WizLight | undefined;
+  let socket: UdpSocket | undefined;
   let session: SyncSession | undefined;
-  let original: SetPilotParams | undefined;
   let frames = 0;
   let sends = 0;
   let errors = 0;
@@ -57,39 +62,44 @@ export async function runSync({runId, host, settings}: {runId: number; host: str
     if (frames === 1 || now - reportedAt >= 1000) {
       reportedAt = now;
       const fps = frames > 1 && now > firstAt ? ((frames - 1) * 1000 / (now - firstAt)).toFixed(2) : '…';
-      capture.updateSync(runId, 'running',
-        `Syncing ${host} · ${fps} FPS · frames=${frames} sends=${sends} errors=${errors} maxGap=${Math.round(maxGap)}ms time=${Math.round(now - firstAt)}ms`, lastColor);
+      bridge.updateSync(runId, 'running',
+        `Syncing ${target} · ${fps} FPS · frames=${frames} sends=${sends} errors=${errors} maxGap=${Math.round(maxGap)}ms time=${Math.round(now - firstAt)}ms`, lastColor);
     }
   }
 
   try {
-    socket = await openSocket();
+    const opened = await openSocket();
+    socket = opened;
     if (!stopping) {
-      light = new class extends WizLight {
+      const lights = hosts.map(host => new class extends WizLight {
         override async setColor(color: WizColor) {
+          if (stopping) throw new CaptureStopped();
+          colorAttempted = true;
           await super.setColor(color);
           sends++;
           const {r, g, b} = previewRgb(color);
           lastColor = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
         }
-        override async getPilot() {
-          const state = await super.getPilot();
-          if (session?.state === 'starting') {
-            if (stopping) throw new CaptureStopped();
-            original = snapshot(state);
-          }
-          return state;
+        override async captureRestore() {
+          const original = snapshot(await this.getPilot());
+          if (stopping) throw new CaptureStopped();
+          return async () => {
+            if (!colorAttempted) return;
+            // Read back even when sending reported an error. The bulb may already be in its original state.
+            await this.setPilot(original).catch(() => {});
+            await verifyBulbRestore(this, original);
+          };
         }
-      }(host, socket);
-      session = new SyncSession({capturer, lights: [light], sync: optionsFor(readSettings(settings).settings)}, {
+      }(host, opened));
+      session = new SyncSession({capturer, lights, sync: optionsFor(readSettings(settings).settings)}, {
         onState(state) {
-          if (state === 'running') capture.updateSync(runId, state, `Syncing ${host} · Waiting for first update…`, null);
+          if (state === 'running' && !stopping) bridge.updateSync(runId, state, `Syncing ${target} · Waiting for first update…`, null);
         },
         onFrame: reportFrame,
         onError(error) { if (!(error instanceof CaptureStopped)) errors++; },
-        onRestoreUnavailable(_host, error) {
+        onRestoreUnavailable(host, error) {
           if (stopping) throw new CaptureStopped();
-          throw new Error(`Could not save the original bulb state. ${String(error)}`);
+          throw new Error(`Could not read the original state of ${host}. Check the bulb and try again. ${String(error)}`);
         },
       });
       await session.start();
@@ -104,22 +114,27 @@ export async function runSync({runId, host, settings}: {runId: number; host: str
     if (current?.runId === runId) current = undefined;
     try {
       if (session?.state === 'running') {
-        restoration = 'unconfirmed';
-        await session.stop();
-        if (!light || !original) throw new Error('The original bulb state was unavailable.');
-        await verifyBulbRestore(light, original);
-        restoration = 'verified';
-        detail += ' Original bulb state restored and verified.';
+        if (colorAttempted) {
+          restoration = 'unconfirmed';
+          unconfirmed = hosts;
+        }
+        const {restored} = await session.stop();
+        if (colorAttempted) {
+          unconfirmed = hosts.filter(host => !restored.includes(host));
+          restoration = unconfirmed.length ? 'unconfirmed' : 'verified';
+        }
       }
     } catch (error) {
       detail += ` ${error instanceof Error ? error.message : String(error)}`;
     }
+    if (restoration === 'verified') detail += ' Original bulb settings restored and verified.';
+    if (unconfirmed.length) detail += ` Could not verify restoration for ${unconfirmed.join(', ')}. Check the WiZ app.`;
     try {
       await socket?.close();
     } catch (error) {
       detail += ` Could not close the bulb connection. ${String(error)}`;
     }
     // React Native retires the headless task when its promise resolves.
-    await capture.finishSync(runId, detail, restoration);
+    await bridge.finishSync(runId, detail, restoration, unconfirmed);
   }
 }

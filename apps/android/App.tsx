@@ -2,7 +2,7 @@ import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {AccessibilityInfo, BackHandler, ScrollView, StatusBar, useWindowDimensions, View} from 'react-native';
 import {MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING} from '@ambientlight/core';
 import {useCaptureControls} from './CaptureControls';
-import {ChooseBulb} from './ChooseBulb';
+import {ChooseBulbs} from './ChooseBulbs';
 import {Action, colors, Icon, Stepper, Tap, Text, ui, useControlScale, type SymbolName} from './controlsUI';
 import {groupName, lookName, Picker, Preview, Scene} from './LookScreens';
 import {capture} from './screenCapture';
@@ -41,7 +41,7 @@ export default function App() {
   const [reduceMotion, setReduceMotion] = useState(false);
   const {width, height, fontScale} = useWindowDimensions();
   const wide = width > height && width / Math.max(fontScale, 1) >= 720;
-  const controls = useCaptureControls(settings.host);
+  const controls = useCaptureControls(settings.hosts);
   const {status, pending, active, notice} = controls;
   const running = status.phase === 'running';
   const transition = pending || status.phase === 'starting' || status.phase === 'stopping';
@@ -105,31 +105,33 @@ export default function App() {
   const commit = (changes: Partial<Settings>) => {void save(changes).catch(() => {});};
 
   const stateTitle = pending ? 'Waiting for sharing' : status.phase === 'starting' ? 'Starting sync…'
-    : status.phase === 'stopping' ? 'Stopping sync…' : running ? 'Syncing' : settings.host ? 'Ready' : 'Setup';
+    : status.phase === 'stopping' ? 'Stopping sync…' : running ? 'Syncing' : settings.hosts.length ? 'Ready' : 'Setup';
   const header = page === 'home' ? 'I’m bien light' : page === 'preview' ? groupName(candidate)
     : page === 'search' ? 'Title search' : page === 'looks' ? 'Sync looks' : page === 'speed' ? 'Tuning' : page === 'bulb' ? 'Bulb setup' : 'Diagnostics';
   let title = '';
   let content: ReactNode;
   let footer: ReactNode;
   if (page === 'home') {
-    const hasBulb = !!(status.host || settings.host);
-    title = !ready ? 'Opening controls…' : hasBulb ? 'Sync controls' : 'Choose a WiZ bulb';
-    const showHome = ready && hasBulb;
+    const hosts = status.hosts.length ? status.hosts : settings.hosts;
+    const hasBulbs = hosts.length > 0;
+    title = !ready ? 'Opening controls…' : hasBulbs ? 'Sync controls' : 'Choose WiZ bulbs';
+    const showHome = ready && hasBulbs;
     const startLabel = status.phase === 'stopping' ? 'Stopping sync…' : active || pending ? 'Stop sync'
       : status.detail ? 'Start again' : 'Start sync';
-    const command = active && !status.host
+    const command = active && !status.hosts.length && !pending
       ? <Action primary title="Stop screen capture" icon="stop" onPress={controls.stop}/>
-      : hasBulb
+      : hasBulbs
       ? <Action primary icon={active || pending ? 'stop' : 'play'} title={startLabel} disabled={!ready || (!active && saving) || status.phase === 'stopping'}
           onPress={() => active || pending ? controls.stop() : void controls.start(true)}/>
-      : <Action primary title="Choose bulb" icon="bulb" disabled={!ready} onPress={() => open('bulb')}/>;
+      : <Action primary title="Choose bulbs" icon="bulb" disabled={!ready} onPress={() => open('bulb')}/>;
     const action = <View style={ui.stack}>
-      {hasBulb && !active && !pending && <Text style={ui.note}>Android will ask which screen or app to share.</Text>}{command}</View>;
+      {hasBulbs && !active && !pending && <Text style={ui.note}>Android will ask which screen or app to share.</Text>}{command}</View>;
     const look = <Tap label={'Choose sync look, ' + (settings.titleMatch?.info.title ?? lookName(settings.look))} onPress={picker} restoreFocus={returnFocus === 'looks'}
       style={{overflow: 'hidden',borderRadius: 20}}><Scene look={settings.look} activeTitle={settings.titleMatch?.info.title} hero quiet={active} wide={wide}/></Tap>;
     const tuning = <View style={ui.stack}>
       <View style={{flexDirection: fontScale > 1.7 ? 'column' : 'row', gap: 8}}>
-        <QuickCard title="WiZ bulb" icon="bulb" value={status.host || settings.host} disabled={active || pending} focus={returnFocus === 'bulb'} onPress={() => open('bulb')}/>
+        <QuickCard title="WiZ bulbs" icon="bulb" value={hosts.length === 1 ? hosts[0]! : `${hosts.length} selected`}
+          disabled={active || pending} focus={returnFocus === 'bulb'} onPress={() => open('bulb')}/>
         <QuickCard title="Response speed" icon="speed" value={effective + '%'} disabled={!canTune} focus={returnFocus === 'speed'} onPress={() => open('speed')}/>
       </View>
       <Stepper title="Brightness setting" icon="sun" value={settings.brightness}
@@ -145,9 +147,9 @@ export default function App() {
     </View>;
     content = <>{showHome ? wide ? <View style={{flexDirection: 'row',gap: 18}}>
       <View style={{flex: 1.12}}>{look}</View><View style={[ui.stack,{flex: 1, justifyContent: 'space-between'}]}>{tuning}{action}</View></View>
-      : <>{look}{tuning}</> : ready && <Text style={ui.text}>Connect your phone and color WiZ bulb to the same Wi-Fi network.</Text>}
+      : <>{look}{tuning}</> : ready && <Text style={ui.text}>Connect your phone and color WiZ bulbs to the same Wi-Fi network.</Text>}
       {!active && !!status.detail && <View style={ui.card}>
-        {status.restoration === 'unconfirmed' && <Text style={[ui.label,{color: colors.warn}]}>Check your bulb</Text>}
+        {status.restoration === 'unconfirmed' && <Text style={[ui.label,{color: colors.warn}]}>Check bulb restoration</Text>}
         <Text accessibilityLiveRegion="polite" style={ui.text}>{status.detail}</Text></View>}
       {!!notice && <Text accessibilityLiveRegion="polite" style={ui.note}>{notice}</Text>}
     </>;
@@ -172,14 +174,14 @@ export default function App() {
       disabled={!canTune || saving} onPress={() => {void save({look: candidate, titleMatch: match}).then(() => home('looks')).catch(() => {});}}/>;
   } else if (page === 'speed') {
     title = 'Response speed';
-    content = <><Text style={ui.text}>Choose how quickly the bulb follows changes on screen.</Text>
+    content = <><Text style={ui.text}>Choose how quickly the bulbs follow changes on screen.</Text>
       <Stepper title="Response speed" icon="speed" min={1} step={1} value={settings.response} quiet={active} disabled={!canTune}
         detail={`Gentle to fast · With ${lookName(settings.look)}: ${effective}%`} onChange={response => commit({response})}/></>;
     footer = <Action primary title="Done" icon="check" onPress={() => home('speed')}/>;
   } else if (page === 'bulb') {
-    title = 'Choose bulb';
-    content = <ChooseBulb host={settings.host} onBusy={setBusy} diagnostics={() => open('diagnostics')}
-      onUse={async host => {await save({host}); home('bulb');}}/>;
+    title = 'Choose bulbs';
+    content = <ChooseBulbs hosts={settings.hosts} onBusy={setBusy} diagnostics={() => open('diagnostics')}
+      onUse={async hosts => {await save({hosts}); home('bulb');}}/>;
   } else {
     title = 'Capture diagnostics';
     content = <><Text style={ui.text}>{notice || status.detail || 'Screen capture is idle.'}</Text>

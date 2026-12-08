@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {it} from 'node:test';
 import {setTimeout as delay} from 'node:timers/promises';
-import {FILM_LOOKS, SyncSession, WizLight} from '@ambientlight/core';
+import {FILM_LOOKS, MAX_WIZ_BULBS, SyncSession, WizLight} from '@ambientlight/core';
 import {DEFAULT_CONFIG, syncOptionsFor} from '@ambientlight/node';
 import {FakeCapturer, FakeSocket, solidFrame} from '../../../packages/core/test/helpers.js';
 import {defaults, optionsFor, readSettings, type LookId} from '../settings.js';
@@ -12,7 +12,7 @@ it('loads valid preferences individually and falls back on missing or invalid da
     assert.deepEqual(readSettings(raw).settings, defaults);
   }
   for (const look of ['film:horror','game:horror']) {
-    const record = {...defaults, host: '192.168.1.42', look, response: 1};
+    const record = {...defaults, hosts: ['192.168.1.42'], look, response: 1};
     assert.deepEqual(readSettings(JSON.stringify(record)), {settings: record, needsMigration: false});
   }
   assert.equal(readSettings('{"brightness":65,"look":"film:horror:typo"}').settings.look, 'none');
@@ -21,7 +21,7 @@ it('loads valid preferences individually and falls back on missing or invalid da
 it('migrates a saved ceiling once and preserves the selected look, bulb and response', () => {
   const saved = {host: '192.168.1.42', response: 64, look: 'film:horror'};
   const old = JSON.stringify({...saved, brightness: 35});
-  const converted = {...defaults, ...saved, brightness: 78};
+  const converted = {...defaults, hosts: [saved.host], response: saved.response, look: saved.look, brightness: 78};
   assert.deepEqual(readSettings(old), {settings: converted, needsMigration: true});
   assert.deepEqual(readSettings(JSON.stringify(converted)), {settings: converted, needsMigration: false});
 
@@ -30,17 +30,28 @@ it('migrates a saved ceiling once and preserves the selected look, bulb and resp
   assert.equal(readSettings('{"brightness":65,"look":"none"}').settings.brightness, 65);
 });
 
-it('converts version 1 multiplier settings and preserves version 2 values up to 150%', () => {
+it('converts version 1 brightness and migrates version 2 without rescaling brightness', () => {
   for (const [old, brightness] of [[35, 50], [70, 100], [100, 143]] as const) {
     const saved = {...defaults, version: 1, brightness: old, response: 80};
     const converted = {...defaults, brightness, response: 80};
     assert.deepEqual(readSettings(JSON.stringify(saved)), {settings: converted, needsMigration: true});
     assert.deepEqual(readSettings(JSON.stringify(converted)), {settings: converted, needsMigration: false});
   }
-  const custom = {...defaults, brightness: 150};
+  const legacy = {version: 2, host: '192.168.1.42', brightness: 150, response: 80, look: 'game:cozy'};
+  const custom = {...defaults, hosts: [legacy.host], brightness: 150, response: legacy.response, look: legacy.look};
+  assert.deepEqual(readSettings(JSON.stringify(legacy)), {settings: custom, needsMigration: true});
   assert.deepEqual(readSettings(JSON.stringify(custom)), {settings: custom, needsMigration: false});
-  const invalid = readSettings(JSON.stringify({...custom, brightness: 151, response: 120}));
+  const invalid = readSettings(JSON.stringify({...defaults, brightness: 151, response: 120}));
   assert.deepEqual(invalid.settings, defaults);
+});
+
+it('loads four selected bulbs and keeps valid unique addresses within the selection limit', () => {
+  const hosts = Array.from({length: MAX_WIZ_BULBS + 1}, (_, index) => `192.168.1.${40 + index}`);
+  const four = {...defaults, hosts: hosts.slice(0, 4)};
+  assert.deepEqual(readSettings(JSON.stringify(four)), {settings: four, needsMigration: false});
+  assert.deepEqual(readSettings(JSON.stringify({...defaults, hosts: [hosts[0], 42, '999.0.0.1', ...hosts]})).settings.hosts,
+    hosts.slice(0, MAX_WIZ_BULBS));
+  assert.deepEqual(readSettings(JSON.stringify({...defaults, host: hosts[0]})).settings.hosts, []);
 });
 
 it('matches Windows brightness scaling for Horror and No look', () => {

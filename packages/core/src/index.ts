@@ -62,6 +62,7 @@ export {
 
 // WiZ local UDP protocol
 export {
+  MAX_WIZ_BULBS,
   WIZ_BROADCAST,
   WIZ_MAX_DIMMING,
   WIZ_MAX_TEMP,

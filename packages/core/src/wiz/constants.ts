@@ -1,6 +1,9 @@
 /** UDP port every WiZ bulb listens on for local (LAN) control. */
 export const WIZ_PORT = 38899;
 
+/** Maximum number of WiZ addresses selectable in one app session. */
+export const MAX_WIZ_BULBS = 16;
+
 /** WiZ firmware accepts `dimming` from 10 to 100 (%). */
 export const WIZ_MIN_DIMMING = 10;
 export const WIZ_MAX_DIMMING = 100;

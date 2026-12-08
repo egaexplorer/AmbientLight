@@ -1,10 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
 import {AppState, Keyboard, PermissionsAndroid, Platform} from 'react-native';
 import {capture, type CaptureStatus} from './screenCapture';
-import {validateBulbIp} from './testBulb';
+import {validHost} from './settings';
 
-export function useCaptureControls(host: string) {
-  const [status, setStatus] = useState<CaptureStatus>({phase: 'idle', detail: '', host: null, runId: 0, restoration: 'none', lastColor: null});
+export function useCaptureControls(hosts: readonly string[]) {
+  const [status, setStatus] = useState<CaptureStatus>({phase: 'idle', detail: '', hosts: [], runId: 0, restoration: 'none', lastColor: null});
   const starting = useRef(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
@@ -36,12 +36,12 @@ export function useCaptureControls(host: string) {
     setNotice('');
     Keyboard.dismiss();
     try {
-      const address = sync ? validateBulbIp(host.trim()) : null;
+      if (sync && (!hosts.length || !hosts.every(validHost))) throw Error('Select at least one valid WiZ bulb.');
       if (Number(Platform.Version) >= 33) {
         await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
       }
       if (!starting.current) return;
-      const outcome = await capture.start(address);
+      const outcome = await capture.start(sync ? hosts : null);
       if (outcome) setNotice(outcome);
       setStatus(await capture.status());
     } catch (error) { setNotice(String(error)); }

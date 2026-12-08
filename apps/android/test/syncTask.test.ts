@@ -1,0 +1,109 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import {it} from 'node:test';
+import {Buffer} from 'buffer';
+import {type PilotState, type SetPilotParams} from '@ambientlight/core';
+import {FakeSocket} from '../../../packages/core/test/helpers.js';
+import {runSync} from '../syncTask.js';
+
+const hosts = ['192.168.1.40', '192.168.1.41', '192.168.1.42', '192.168.1.43'];
+const states: PilotState[] = [
+  {state: false},
+  {state: true, temp: 3300, dimming: 61},
+  {state: true, r: 0, g: 80, b: 210, dimming: 40},
+  {state: true, sceneId: 10, speed: 50, dimming: 75},
+];
+const rgba = Buffer.from([255, 0, 0, 255]).toString('base64');
+const reason = 'Screen sharing ended.';
+
+function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup cancelled') {
+  const socket = new FakeSocket();
+  const originals = new Map(hosts.map((host, index) => [host, states[index]!]));
+  const current = new Map(originals);
+  const live = new Map<string, SetPilotParams>();
+  const restores = new Map<string, SetPilotParams>();
+  const initialReads = new Set<string>();
+  let frames = 0;
+  let finish: Parameters<Parameters<typeof runSync>[1]['finishSync']> | undefined;
+  const {promise: stop, resolve} = Promise.withResolvers<string>();
+  const deadline = setTimeout(() => resolve('Timed out waiting for sync.'), 3000);
+
+  socket.responder = packet => {
+    const {address, message} = packet;
+    const {method, params} = JSON.parse(message) as {method: string; params: SetPilotParams};
+    if (method === 'getPilot') {
+      if (mode === 'snapshot missing' && address === hosts[3]) return;
+      if (!live.size) initialReads.add(address);
+      if (mode === 'startup cancelled') resolve(reason);
+      return [{address, text: JSON.stringify({method, result: current.get(address)})}];
+    }
+    if (params.state === undefined) {
+      assert.equal(initialReads.size, hosts.length);
+      live.set(address, params);
+      current.set(address, {state: true, ...params});
+    } else {
+      restores.set(address, params);
+      if (mode !== 'restore fails' || address !== hosts[2]) current.set(address, params);
+    }
+  };
+
+  const finished = runSync({runId: 1, hosts, settings: null}, {
+    waitForStop: () => stop,
+    latestFrame: async () => {
+      frames++;
+      return {width: 1, height: 1, rgba};
+    },
+    updateSync(_runId, _phase, _detail, color) {
+      if (color) resolve(reason);
+    },
+    async finishSync(...result) { finish = result; },
+  }, async () => socket).finally(() => clearTimeout(deadline));
+
+  return {socket, originals, current, live, restores, finished, get frames() { return frames; }, get finish() { return finish; }};
+}
+
+it('fans one captured frame out to four bulbs and verifies each original state on Stop', async () => {
+  const run = setup('normal');
+  await run.finished;
+  assert.equal(run.frames, 1);
+  assert.deepEqual([...run.live.keys()], hosts);
+  assert.equal(run.live.get(hosts[0]!)?.r, 255);
+  for (const color of run.live.values()) assert.deepEqual(color, run.live.get(hosts[0]!));
+  assert.deepEqual(run.restores, run.originals);
+  assert.deepEqual(run.current, run.originals);
+  assert.deepEqual(run.finish, [1, `${reason} Original bulb settings restored and verified.`, 'verified', []]);
+  assert.equal(run.socket.listenerCount, 0);
+  assert.equal(run.socket.closed, true);
+});
+
+it('finishes all four restore attempts and reports the bulb whose readback still differs', async () => {
+  const run = setup('restore fails');
+  await run.finished;
+  assert.deepEqual(run.restores, run.originals);
+  for (const host of hosts.filter(address => address !== hosts[2])) {
+    assert.deepEqual(run.current.get(host), run.originals.get(host));
+  }
+  assert.notDeepEqual(run.current.get(hosts[2]!), run.originals.get(hosts[2]!));
+  assert.deepEqual(run.finish?.slice(2), ['unconfirmed', [hosts[2]]]);
+  assert.match(run.finish![1], /192\.168\.1\.42/);
+  assert.equal(run.socket.closed, true);
+});
+
+it('rejects a missing starting snapshot with zero writes and names the missing bulb', async () => {
+  const run = setup('snapshot missing');
+  await run.finished;
+  assert.equal(run.frames, 0);
+  assert.ok(run.socket.sent.every(packet => JSON.parse(packet.message).method === 'getPilot'));
+  assert.deepEqual(run.finish?.slice(2), ['none', []]);
+  assert.match(run.finish![1], /192\.168\.1\.43/);
+  assert.equal(run.socket.closed, true);
+});
+
+it('cancels startup while reading bulb states with zero color or restore writes', async () => {
+  const run = setup('startup cancelled');
+  await run.finished;
+  assert.equal(run.frames, 0);
+  assert.ok(run.socket.sent.every(packet => JSON.parse(packet.message).method === 'getPilot'));
+  assert.deepEqual(run.finish, [1, reason, 'none', []]);
+  assert.equal(run.socket.closed, true);
+});

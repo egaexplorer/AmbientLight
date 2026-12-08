@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FAST_SMOOTHING, FILM_LOOKS, GAME_LOOKS, type ScreenCapturer, type SyncSession, tuneLook } from "@ambientlight/core";
-import { type AppConfig, applyConfigFile, TitleError, UserError } from "@ambientlight/node";
+import { FAST_SMOOTHING, FILM_LOOKS, GAME_LOOKS, type ScreenCapturer, type SetPilotParams, type SyncSession, tuneLook } from "@ambientlight/core";
+import { type AppConfig, applyConfigFile, TitleError, toConfigFile, UserError, validateConfigFile } from "@ambientlight/node";
 import { FakeCapturer, FakeSocket, solidFrame } from "../../../packages/core/test/helpers.js";
 import type { AppState, FrameView } from "../src/shared/api.js";
 import { AppController, type Platform } from "../src/main/controller.js";
+import { checkBulbList } from "../src/main/validate.js";
 
 const BULB = "192.168.1.50";
 
@@ -89,6 +90,42 @@ const setPilots = (socket: FakeSocket) =>
   socket.sent.map((d) => JSON.parse(d.message) as { method: string; params: Record<string, unknown> }).filter((m) => m.method === "setPilot");
 
 describe("AppController", () => {
+  it("saves four WiZ bulbs, sends each the same color, and restores each on stop", async () => {
+    const initial = setup({ bulbs: [] });
+    const addresses = [BULB, "192.168.1.51", "192.168.1.52", "192.168.1.53"];
+    assert.deepEqual((await initial.controller.setBulbs(checkBulbList(addresses))).bulbs, addresses);
+    const saved = JSON.stringify(toConfigFile(initial.saved.at(-1)!));
+    const { controller, platform, frames } = setup(applyConfigFile(validateConfigFile(JSON.parse(saved), "four bulbs")));
+    assert.deepEqual(controller.getState().bulbs, addresses);
+
+    const originals = new Map(addresses.map((address, index) => [address, { state: true, temp: 2700 + index * 500, dimming: 60 + index }]));
+    const socket = new FakeSocket();
+    socket.responder = ({ address, message }) => {
+      const { method } = JSON.parse(message);
+      if (method !== "getPilot") return;
+      return [{ address, text: JSON.stringify({ method, result: originals.get(address) }) }];
+    };
+    platform.createSocket = async () => socket;
+
+    assert.equal((await controller.startSync()).sync, "running");
+    try {
+      await until(() => frames.length > 0);
+    } finally {
+      await controller.stopSync();
+    }
+    const colors: SetPilotParams[] = [];
+    for (const address of addresses) {
+      const commands = socket.sent.filter(packet => packet.address === address)
+        .map(packet => JSON.parse(packet.message) as { method: string; params: SetPilotParams })
+        .filter(message => message.method === "setPilot");
+      assert.ok(commands.length >= 2);
+      colors.push(commands[0]!.params);
+      assert.deepEqual(commands.at(-1)?.params, originals.get(address));
+    }
+    assert.equal(colors[0]?.r, 255);
+    for (const color of colors) assert.deepEqual(color, colors[0]);
+  });
+
   it("syncs, streams frame views, and restores the bulb on stop", async () => {
     const { controller, sockets, capturers, states, frames } = setup();
     const started = await controller.startSync();
