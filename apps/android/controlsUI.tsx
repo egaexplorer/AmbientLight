@@ -83,19 +83,29 @@ export function Action({title, icon, onPress, disabled, primary = false}: {
   </Tap>;
 }
 
-export function Stepper({title, icon, value, min, max = 100, step, onChange, detail, quiet = false, disabled = false}: {
+export function Stepper({title, icon, value, valueText, min, max = 100, step, onChange, onDrag, detail, announceDetail, quiet = false, disabled = false}: {
   title: string; icon: SymbolName; value: number; min: number; max?: number; step: number; onChange(n: number): void;
-  detail: string | ((value: number) => string);
+  valueText?: string; onDrag?(n: number): void;
+  detail: string | ((value: number) => string); announceDetail?: boolean;
   quiet?: boolean; disabled?: boolean;
 }) {
   const ink = quiet ? colors.text : colors.ink;
   const scale = useControlScale();
   const [draft, setDraft] = useState<number | null>(null);
+  const lastDrag = useRef<number | null>(null);
   const trackWidth = useRef(1);
   const position = (x: number) => Math.round(min + (max - min) * Math.max(0, Math.min(1, x / trackWidth.current)));
   const shown = draft ?? value;
   const progress = (shown - min) / (max - min) * 100;
   const change = (delta: number) => onChange(Math.max(min, Math.min(max, value + delta)));
+  function drag(x: number) {
+    if (disabled) return;
+    const next = position(x);
+    if (lastDrag.current === next) return;
+    lastDrag.current = next;
+    setDraft(next);
+    onDrag?.(next);
+  }
   return <View style={[ui.card, {backgroundColor: quiet ? colors.surface : colors.sand, gap: 9 * scale, padding: 16 * scale}]}>
     <View style={ui.row}><Icon name={icon} tint={ink}/>
       <Text style={[ui.label, {color: ink}]}>{title}</Text></View>
@@ -103,31 +113,34 @@ export function Stepper({title, icon, value, min, max = 100, step, onChange, det
       <Tap label={`Lower ${title.toLowerCase()}`} onPress={() => change(-step)} disabled={disabled || value <= min} style={ui.round}>
         <Text style={[ui.symbol, {color: ink}]}>−</Text></Tap>
       <Text accessible accessibilityRole="adjustable" accessibilityLabel={title}
-        accessibilityValue={{min, max, now: value, text: value + '%'}} accessibilityState={{disabled}}
+        accessibilityValue={{min, max, now: value, text: valueText === '—' ? 'Unavailable' : valueText ?? value + '%'}} accessibilityState={{disabled}}
         accessibilityActions={[{name: 'increment'}, {name: 'decrement'}]}
         onAccessibilityAction={e => {if (!disabled) change(e.nativeEvent.actionName === 'increment' ? step : -step);}}
-        style={[ui.value, {color: ink}]}>{shown}%</Text>
+        style={[ui.value, {color: ink}]}>{draft === null && valueText ? valueText : shown + '%'}</Text>
       <Tap label={`Raise ${title.toLowerCase()}`} onPress={() => change(step)} disabled={disabled || value >= max} style={ui.round}>
         <Text style={[ui.symbol, {color: ink}]}>+</Text></Tap>
     </View>
     <View accessible={false} importantForAccessibility="no-hide-descendants"
       onLayout={e => {trackWidth.current = Math.max(1, e.nativeEvent.layout.width);}}
       onStartShouldSetResponder={() => !disabled}
-      onResponderGrant={e => setDraft(position(e.nativeEvent.locationX))}
-      onResponderMove={e => setDraft(position(e.nativeEvent.locationX))}
+      onResponderGrant={e => drag(e.nativeEvent.locationX)}
+      onResponderMove={e => drag(e.nativeEvent.locationX)}
       onResponderRelease={e => {
         const next = position(e.nativeEvent.locationX);
+        const previous = lastDrag.current;
+        lastDrag.current = null;
         setDraft(null);
-        if (!disabled && next !== value) onChange(next);
+        if (!disabled && next !== (onDrag ? previous : value)) onChange(next);
       }}
-      onResponderTerminate={() => setDraft(null)}
+      onResponderTerminate={() => {lastDrag.current = null; setDraft(null);}}
       style={{height: 48, justifyContent: 'center', marginHorizontal: 8}}>
       <View pointerEvents="none" style={{height: 4, borderRadius: 2, backgroundColor: '#888780'}}>
         <View style={{height: 4, width: `${progress}%`, backgroundColor: ink}}/>
         <View style={{width: 18, height: 18, borderRadius: 9, backgroundColor: ink, position: 'absolute',
           top: -7, left: `${progress}%`, marginLeft: -9}}/>
       </View></View>
-    <Text style={[ui.note, {color: ink, textAlign: 'center'}]}>{typeof detail === 'function' ? detail(shown) : detail}</Text>
+    {(detail !== '' || announceDetail) && <Text accessibilityLiveRegion={announceDetail ? 'polite' : undefined}
+      style={[ui.note, {color: ink, textAlign: 'center'}]}>{typeof detail === 'function' ? detail(shown) : detail}</Text>}
   </View>;
 }
 

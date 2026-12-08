@@ -1,5 +1,5 @@
-import { AI_PROVIDERS, applyLook, DEFAULT_CALIBRATION, DESIGN_BRIGHTNESS, scaleBrightness } from "@ambientlight/core";
-import type { AiKeyStatus, AmbientApi, AppState, FrameView, LookChoice, ShortcutsView } from "../../shared/api";
+import { AI_PROVIDERS, applyLook, type BulbBrightness, DEFAULT_CALIBRATION, DESIGN_BRIGHTNESS, scaleBrightness, searchFilmAndSeries, type TitleInfo } from "@ambientlight/core";
+import type { AiKeyStatus, AmbientApi, AppState, FrameView, LookChoice, ShortcutsView, TitleKind } from "../../shared/api";
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS } from "../../shared/shortcuts";
 import { lookOf } from "./model/looks";
 
@@ -30,6 +30,9 @@ export function createMockApi(): AmbientApi {
     brightnessCap: 100,
   };
   const stateListeners = new Set<(s: AppState) => void>();
+  const dimming = new Map<string, number>();
+  const readBulbBrightness = async (): Promise<BulbBrightness[]> =>
+    state.bulbs.map((host) => ({ host, status: "on", value: dimming.get(host) ?? 60 }));
   const frameListeners = new Set<(f: FrameView) => void>();
   let timer: ReturnType<typeof setInterval> | undefined;
   let tick = 0;
@@ -45,6 +48,33 @@ export function createMockApi(): AmbientApi {
     for (const l of stateListeners) l(state);
     return state;
   };
+  function titleLook(kind: TitleKind, title: string): LookChoice | undefined {
+    const query = title.trim().toLowerCase();
+    const series = TITLE_SUGGESTIONS.series.similar.find((name) => name.toLowerCase() === query);
+    const wiki = { source: "Wikipedia (CC BY-SA 4.0)", url: "https://en.wikipedia.org/" };
+    const tvmaze = { source: "TVmaze (CC BY-SA 4.0)", url: "https://www.tvmaze.com/" };
+    if (kind === "film" && /setan|satan/i.test(query)) {
+      return { set: "film", name: "horror", title: "Satan's Slaves", genres: "2017 Indonesian supernatural horror", ...wiki };
+    }
+    if (kind === "film" && ["the signal", "the signal (2014)"].includes(query)) {
+      return { set: "film", name: "scifi", title: "The Signal (2014)", genres: "Science fiction", ...wiki };
+    }
+    if (kind === "series" && ["the signal", "the signal (2024)"].includes(query)) {
+      return { set: "film", name: "thriller", title: "The Signal (2024)", genres: "Thriller", ...tvmaze };
+    }
+    if (kind === "series" && series) return { set: "film", name: "thriller", title: series, genres: "Thriller", ...tvmaze };
+    if (kind === "game" && query.includes("dreadout")) {
+      return { set: "game", name: "horror", title: "DreadOut", genres: "2014 survival horror", ...wiki };
+    }
+    if (kind === "game" && query.includes("valorant")) {
+      return { set: "game", name: "shooter", title: "Valorant", genres: "2020 first-person tactical hero shooter", ...wiki };
+    }
+  }
+
+  function suggestions(kind: TitleKind, title: string): string[] {
+    const sample = TITLE_SUGGESTIONS[kind];
+    return title.trim().toLowerCase() === sample.query ? sample.similar : [];
+  }
 
   // One key shows as taken, so the dialog's warning can be looked at.
   const shortcuts: ShortcutsView = {
@@ -88,44 +118,38 @@ export function createMockApi(): AmbientApi {
       else throw new Error("Enter a valid API key.");
       return aiStatus();
     },
+    searchFilmAndSeries: async (title) => {
+      await wait(500);
+      const result = await searchFilmAndSeries(async (kind) => {
+        const { title: name, genres, url, source } = titleLook(kind, title) ?? {};
+        const found: TitleInfo | undefined = name && genres && url && source ? { title: name, genres, url, source } : undefined;
+        return found ? { found, similar: [] } : { similar: suggestions(kind, title) };
+      });
+      return { ...result, matches: result.matches.map(({ kind, info }) => ({ kind, title: info.title })) };
+    },
     findTitle: async (kind, title) => {
       await wait(500);
-      const query = title.trim().toLowerCase();
-      const sample = TITLE_SUGGESTIONS[kind];
-      const series = kind === "series" ? sample.similar.find((name) => name.toLowerCase() === query) : undefined;
-      const source = { source: "Wikipedia (CC BY-SA 4.0)", url: "https://en.wikipedia.org/" };
-      let look: LookChoice | undefined;
-      if (kind !== "game" && /setan|satan/i.test(title)) {
-        const { active } = aiStatus();
-        look = {
-          set: "film",
-          name: "horror",
-          title: "Satan's Slaves",
-          genres: "2017 Indonesian supernatural horror",
-          ...source,
-          ...(active && { tuning: {
-            brightness: -1,
-            warmth: 0,
-            vividness: -1,
-            reason: "A family haunted in a remote house after the mother's death: darker and more muted.",
-            by: `${active.provider} (mock)`,
-          } }),
-        };
-      } else if (kind === "game" && /dreadout/i.test(title)) {
-        look = { set: "game", name: "horror", title: "DreadOut", genres: "2014 survival horror", ...source };
-      } else if (kind === "game" && /valorant/i.test(title)) {
-        look = { set: "game", name: "shooter", title: "Valorant", genres: "2020 first-person tactical hero shooter", ...source };
-      } else if (series) {
-        look = { set: "film", name: "thriller", title: series, genres: "Thriller", source: "TVmaze (CC BY-SA 4.0)", url: "https://www.tvmaze.com/" };
-      }
-      if (look) {
-        set({ look, brightnessCap: capFor(state.brightness, look) });
-        return { ok: true, look };
-      }
-      return { ok: false, code: "not-found", message: `No ${kind} called "${title}" found.`, similar: query === sample.query ? sample.similar : [] };
+      const look = titleLook(kind, title);
+      if (!look) return { ok: false, code: "not-found", message: `No ${kind} called "${title}" found.`, similar: suggestions(kind, title) };
+      const { active } = aiStatus();
+      if (active && look.title === "Satan's Slaves") look.tuning = {
+        brightness: -1,
+        warmth: 0,
+        vividness: -1,
+        reason: "A family haunted in a remote house after the mother's death: darker and more muted.",
+        by: `${active.provider} (mock)`,
+      };
+      set({ look, brightnessCap: capFor(state.brightness, look) });
+      return { ok: true, look };
     },
     setLook: async (look) => set({ look, brightnessCap: capFor(state.brightness, look) }),
     setBrightness: async (brightness) => set({ brightness, brightnessCap: capFor(brightness, state.look) }),
+    readBulbBrightness,
+    setBulbBrightness: async (value) => {
+      if (state.sync !== "idle") throw new Error("Adjust bulb brightness when sync is idle.");
+      state.bulbs.forEach((host) => dimming.set(host, value));
+      return readBulbBrightness();
+    },
     startSync: async () => {
       if (state.bulbs.length === 0 && !state.bardiIp) throw new Error("Add a bulb first: press Find bulbs.");
       set({ sync: "starting" });

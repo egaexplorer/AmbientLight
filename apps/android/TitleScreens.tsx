@@ -1,16 +1,19 @@
 import {useEffect, useRef, useState} from 'react';
 import {Keyboard, Linking, NativeModules, TextInput, View} from 'react-native';
-import {tuningWords, type TitleKind, type TitleTuning} from '@ambientlight/core';
+import {
+  filmSeriesMatchTitle, filmSeriesMiss, filmSeriesTitleLabel, tuningWords,
+  type FilmSeriesMatch, type TitleKind, type TitleTuning,
+} from '@ambientlight/core';
 import {Action, colors, Tap, Text, ui} from './controlsUI';
 import {lookName} from './LookScreens';
-import {AI_PROVIDERS, findLook, LookupError, tuneTitle, type TitleMatch, type TitleStore} from './titleLooks';
+import {AI_PROVIDERS, findFilmAndSeries, findLook, LookupError, matchTitle, tuneTitle, type TitleMatch, type TitleStore} from './titleLooks';
 
 const storage: TitleStore = NativeModules.TitleStore;
 const inputStyle = {color: colors.text, backgroundColor: colors.surface, minHeight: 50, borderRadius: 16,
   paddingHorizontal: 16, fontSize: 16, borderWidth: 2};
 const hint = (error: unknown) => error instanceof Error ? error.message : 'Try again.';
-const kinds = {film: 'Film', series: 'Series', game: 'Game'};
-export type SearchState = {kind: TitleKind; query: string; result?: TitleMatch};
+const modes = {film: 'Film & series', game: 'Game'};
+export type SearchState = {mode: keyof typeof modes; query: string; choices?: FilmSeriesMatch[]; result?: TitleMatch};
 
 export function TitleSearch({state, change, preview, manual, restore}: {
   state: SearchState; change(next: SearchState): void; preview(match: TitleMatch): void; manual(): void; restore: boolean;
@@ -18,44 +21,69 @@ export function TitleSearch({state, change, preview, manual, restore}: {
   const serial = useRef(0);
   const [wait, setWait] = useState(false);
   const [error, setError] = useState('');
-  const [similar, setSimilar] = useState<string[]>([]);
+  const [similar, setSimilar] = useState<Array<{kind: TitleKind; title: string}>>([]);
   const [focus, setFocus] = useState(false);
+  const titleLabel = state.mode === 'film' ? 'Film or series title' : 'Game title';
   useEffect(() => () => { serial.current++; }, []);
   function edit(next: SearchState) {
     serial.current++;
     setWait(false); setError(''); setSimilar([]); change(next);
   }
-  async function search(query: string) {
+  function openMatch(result: TitleMatch, query: string, choices?: FilmSeriesMatch[]) {
+    change({mode: state.mode, query, result, ...(choices ? {choices} : {})});
+    preview(result);
+  }
+  function choose(match: FilmSeriesMatch) {
+    setError('');
+    try { openMatch(matchTitle(match.kind, match.info), state.query, state.choices); }
+    catch (e) { setError(hint(e)); }
+  }
+  async function search(query: string, kind?: TitleKind) {
     const ticket = ++serial.current;
+    const source = kind ?? (state.mode === 'game' ? 'game' : undefined);
     Keyboard.dismiss();
-    change({kind: state.kind, query});
+    change({mode: state.mode, query});
     setWait(true); setError(''); setSimilar([]);
     try {
-      const result = await findLook(state.kind, query, storage);
+      if (source) {
+        const result = await findLook(source, query, storage);
+        if (ticket === serial.current) openMatch(result, query);
+        return;
+      }
+      const {matches, suggestions, unavailable} = await findFilmAndSeries(query, storage);
       if (ticket !== serial.current) return;
-      change({kind: state.kind, query, result});
-      preview(result);
+      const [match] = matches;
+      if (matches.length > 1) change({mode: state.mode, query, choices: matches});
+      else if (match) openMatch(matchTitle(match.kind, match.info), query);
+      else {setError(filmSeriesMiss(unavailable)); setSimilar(suggestions);}
     } catch (e) {
       if (ticket !== serial.current) return;
       setError(hint(e));
-      if (e instanceof LookupError) setSimilar(e.similar);
+      if (source && e instanceof LookupError) setSimilar(e.similar.map(title => ({kind: source, title})));
     } finally { if (ticket === serial.current) setWait(false); }
   }
   return <View style={ui.stack}>
-    <View style={[ui.row, {flexWrap: 'wrap'}]}>{(Object.keys(kinds) as TitleKind[]).map(kind =>
-      <Tap key={kind} label={kinds[kind]} selected={state.kind === kind} onPress={() => edit({kind, query: state.query})}
-        style={[ui.action, state.kind === kind && {backgroundColor: colors.cream}]}>
-        <Text style={[ui.label, state.kind === kind && {color: colors.ink}]}>{kinds[kind]}</Text>
+    <View style={[ui.row, {flexWrap: 'wrap'}]}>{(['film', 'game'] as const).map(mode =>
+      <Tap key={mode} label={modes[mode]} selected={state.mode === mode} onPress={() => edit({mode, query: state.query})}
+        style={[ui.action, state.mode === mode && {backgroundColor: colors.cream}]}>
+        <Text style={[ui.label, state.mode === mode && {color: colors.ink}]}>{modes[mode]}</Text>
       </Tap>)}</View>
-    <Text style={ui.label}>{kinds[state.kind]} title</Text>
-    <TextInput value={state.query} accessibilityLabel={kinds[state.kind] + ' title'} placeholder="Enter a title" maxLength={250}
-      placeholderTextColor={colors.muted} returnKeyType="search" onSubmitEditing={() => void search(state.query)}
-      onChangeText={query => edit({kind: state.kind, query})} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+    <Text style={ui.label}>{titleLabel}</Text>
+    <TextInput value={state.query} accessibilityLabel={titleLabel} placeholder="Enter a title" maxLength={250}
+      placeholderTextColor={colors.muted} returnKeyType="search" onSubmitEditing={() => {if (!wait && state.query.trim()) void search(state.query);}}
+      onChangeText={query => edit({mode: state.mode, query})} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
       style={[inputStyle, {borderColor: focus ? '#88cce5' : 'transparent'}]}/>
     <Action primary title={wait ? 'Searching…' : 'Find look'} disabled={wait || !state.query.trim()} onPress={() => void search(state.query)}/>
     {!!error && <Text accessibilityLiveRegion="polite" style={ui.note}>{error}</Text>}
-    {similar.map(title => <Action key={title} title={title} onPress={() => void search(title)}/>)}
-    {state.result && <Tap label={'Preview ' + state.result.info.title} restoreFocus={restore} style={ui.card}
+    {similar.map(({kind, title}) => <Action key={kind + title} title={kind === 'game' ? title : filmSeriesTitleLabel({kind, title})}
+      onPress={() => void search(title, kind)}/>)}
+    {!!state.choices?.length && <Text accessibilityLiveRegion="polite" style={ui.label}>Choose a title</Text>}
+    {state.choices?.map(choice => {
+      const label = filmSeriesTitleLabel({kind: choice.kind, title: filmSeriesMatchTitle(choice)});
+      return <Tap key={choice.kind} label={'Preview ' + label} restoreFocus={restore && state.result?.kind === choice.kind}
+        style={ui.card} onPress={() => choose(choice)}><Text style={ui.label}>{label}</Text></Tap>;
+    })}
+    {state.result && !state.choices && <Tap label={'Preview ' + state.result.info.title} restoreFocus={restore} style={ui.card}
       onPress={() => preview(state.result!)}><Text style={ui.label}>{state.result.info.title}</Text>
       <Text style={ui.note}>{'Preview ' + lookName(state.result.look)}</Text></Tap>}
     <Action title="Browse presets" onPress={manual}/>

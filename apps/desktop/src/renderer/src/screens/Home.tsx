@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { DESIGN_BRIGHTNESS, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING } from "@ambientlight/core";
+import {
+  type BulbBrightness, DESIGN_BRIGHTNESS, filmSeriesMiss, filmSeriesTitleLabel, MAX_BRIGHTNESS_SETTING,
+  MIN_BRIGHTNESS_SETTING, summarizeBulbBrightness, WIZ_MAX_DIMMING, WIZ_MIN_DIMMING,
+} from "@ambientlight/core";
 import type { AppState, FrameView, LookChoice, TitleKind } from "../../../shared/api";
 import { api } from "../api";
 import { AiSetup } from "../components/AiSetup";
@@ -7,18 +10,17 @@ import { Button, Card, Swatch } from "../components/ui";
 import { brightnessPeakText, statsText, statusText, titleErrorText } from "../model/format";
 import { gameLookChips, lookChips, lookLabel, sameLook, tuningText } from "../model/looks";
 
-type LookMode = TitleKind | "pick";
+type LookMode = "film" | "game" | "pick";
+type TitleOption = { kind: TitleKind; title: string; query: string };
 
 const MODES: ReadonlyArray<readonly [LookMode, string]> = [
-  ["film", "Film"],
-  ["series", "Series"],
+  ["film", "Film & series"],
   ["game", "Game"],
   ["pick", "Pick a look"],
 ];
 
-const TITLE_FIELD: Record<TitleKind, { label: string; placeholder: string }> = {
-  film: { label: "Film title (Wikipedia)", placeholder: "e.g. Pengabdi Setan, or Dune (1984)" },
-  series: { label: "Series title (TVmaze)", placeholder: "e.g. Wednesday" },
+const TITLE_FIELD = {
+  film: { label: "Film or series title", placeholder: "e.g. Dune (1984) or Wednesday" },
   game: { label: "Game title (Wikipedia)", placeholder: "e.g. DreadOut, or Doom (2016)" },
 };
 
@@ -51,6 +53,8 @@ export function Home({
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [minimize, setMinimize] = useState(readMinimize);
+  const selection = state?.bulbs.join(",") ?? "";
+  const directBrightness = !running && (selection !== "" || !state?.bardiIp);
 
   useEffect(() => {
     try {
@@ -131,7 +135,8 @@ export function Home({
               Couldn't read {state.notRestored.join(", ")} at the start, so it won't be restored when you stop.
             </p>
           )}
-          <BrightnessControl state={state} />
+          <BrightnessControl key={directBrightness ? selection : "sync"} state={state}
+            direct={directBrightness} selection={selection} disabled={!state || pending || busy} />
         </div>
       </Card>
 
@@ -164,10 +169,19 @@ export function Home({
 /** Sends at most one change per this many ms while the slider moves; each restarts the sync engine. */
 const BRIGHTNESS_SEND_MS = 150;
 
-function BrightnessControl({ state }: { state: AppState | null }) {
+function BrightnessControl({ state, direct, selection, disabled }: {
+  state: AppState | null;
+  direct: boolean;
+  selection: string;
+  disabled: boolean;
+}) {
   // The value under the thumb while it moves; null shows the saved one.
   const [dragged, setDragged] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [bulbs, setBulbs] = useState<BulbBrightness[]>([]);
+  const [refresh, setRefresh] = useState(0);
+  const [reading, setReading] = useState(false);
+  const adjustment = useRef(0);
   const pending = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(0);
@@ -178,6 +192,26 @@ function BrightnessControl({ state }: { state: AppState | null }) {
     },
     [],
   );
+
+  useEffect(() => {
+    if (!direct || !selection || disabled) {
+      setReading(false);
+      return;
+    }
+    let current = true;
+    setReading(true);
+    setError(null);
+    api.readBulbBrightness().then(
+      (levels) => { if (current) setBulbs(levels); },
+      (e: unknown) => {
+        if (current) {
+          setBulbs([]);
+          setError(e instanceof Error ? e.message : String(e));
+        }
+      },
+    ).finally(() => { if (current) setReading(false); });
+    return () => { current = false; };
+  }, [direct, disabled, selection, refresh]);
 
   // The first change goes out at once, later ones at most every BRIGHTNESS_SEND_MS, and the last one always.
   function flush() {
@@ -201,34 +235,58 @@ function BrightnessControl({ state }: { state: AppState | null }) {
 
   function change(value: number) {
     setDragged(value);
+    if (direct) {
+      const request = ++adjustment.current;
+      setError(null);
+      api.setBulbBrightness(value).then(
+        (levels) => { if (request === adjustment.current) setBulbs(levels); },
+        (e: unknown) => { if (request === adjustment.current) setError(e instanceof Error ? e.message : String(e)); },
+      ).finally(() => { if (request === adjustment.current) setDragged(null); });
+      return;
+    }
     pending.current = value;
     if (!timer.current) flush();
   }
 
-  const value = dragged ?? state?.brightness ?? DESIGN_BRIGHTNESS;
+  const reported = summarizeBulbBrightness(bulbs);
+  const value = dragged ?? (direct ? reported.value ?? WIZ_MIN_DIMMING : state?.brightness ?? DESIGN_BRIGHTNESS);
+  const level = direct && dragged === null && (reported.mixed || reported.value === undefined)
+    ? reported.mixed ? "Mixed" : "—"
+    : `${value}%`;
+  const detail = !direct
+    ? state && (state.brightness === value ? brightnessPeakText(state.brightnessCap) : "Updating brightness…")
+    : !selection ? "Choose WiZ bulbs to adjust their brightness."
+      : reading ? "Reading bulb brightness…"
+      : dragged !== null ? "Applying bulb brightness…"
+      : reported.notice || (reported.mixed ? "Move the slider to set one level for all reachable bulbs that are on." : null);
   return (
     <div className="flex flex-col gap-1 border-t border-line pt-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <label htmlFor="brightness" className="text-[13px] font-semibold">
-          Brightness setting
+          {direct ? "Bulb brightness" : "Brightness setting"}
         </label>
-        <span className="text-[13px] tabular-nums text-ink-strong">{value}%</span>
+        <span className="text-[13px] tabular-nums text-ink-strong">{level}</span>
       </div>
       <input
         id="brightness"
         type="range"
-        min={MIN_BRIGHTNESS_SETTING}
-        max={MAX_BRIGHTNESS_SETTING}
+        min={direct ? WIZ_MIN_DIMMING : MIN_BRIGHTNESS_SETTING}
+        max={direct ? WIZ_MAX_DIMMING : MAX_BRIGHTNESS_SETTING}
         step={1}
         value={value}
-        disabled={!state}
+        disabled={disabled || (direct && (reading || reported.value === undefined))}
         onChange={(e) => change(Number(e.target.value))}
         aria-describedby="brightness-hint"
+        aria-valuetext={level === "—" ? "Unavailable" : level}
         className="h-11 w-full cursor-pointer accent-soft"
       />
-      <span id="brightness-hint" className="text-xs text-muted">
-        {state && (state.brightness === value ? brightnessPeakText(state.brightnessCap) : "Updating brightness…")}
+      <span id="brightness-hint" className="text-xs text-muted" aria-live={direct ? "polite" : undefined}>
+        {detail}
       </span>
+      {direct && selection && (reported.notice || error) && (
+        <Button variant="ghost" className="self-start text-xs" disabled={disabled || reading || dragged !== null}
+          onClick={() => setRefresh((attempt) => attempt + 1)}>Refresh bulbs</Button>
+      )}
       {error && (
         <p role="alert" className="m-0 text-[13px] text-warn">
           {error}
@@ -243,32 +301,66 @@ function LookCard({ state }: { state: AppState | null }) {
   const [mode, setMode] = useState<LookMode>(() => (state?.look?.set === "game" ? "game" : "film"));
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
-  const [feedback, setFeedback] = useState<{ text: string; similar?: string[] }>();
-  const [suggestion, setSuggestion] = useState("");
+  const [feedback, setFeedback] = useState<string>();
+  const [options, setOptions] = useState<{ label: string; titles: TitleOption[] }>();
+  const [selection, setSelection] = useState<number>();
   const titleInput = useRef<HTMLInputElement>(null);
+  const request = useRef(0);
   const look = state?.look ?? null;
+
+  useEffect(() => () => { request.current++; }, []);
 
   function clearFeedback() {
     setFeedback(undefined);
-    setSuggestion("");
+    setOptions(undefined);
+    setSelection(undefined);
   }
 
-  async function find(title: string) {
+  async function find(title: string, kind?: TitleKind) {
     if (mode === "pick" || searching) return;
+    const ticket = ++request.current;
     titleInput.current?.focus();
     setQuery(title);
     setSearching(true);
-    clearFeedback();
+    if (kind) setFeedback(undefined);
+    else clearFeedback();
     try {
-      const result = await api.findTitle(mode, title);
-      if (!result.ok) {
+      let source = kind ?? (mode === "game" ? "game" : undefined);
+      if (!source) {
+        const { matches, suggestions, unavailable } = await api.searchFilmAndSeries(title);
+        if (ticket !== request.current) return;
+        if (matches.length > 1) {
+          setOptions({ label: "Choose a title", titles: matches.map((match) => ({ ...match, query: title })) });
+          return;
+        }
+        source = matches[0]?.kind;
+        if (!source) {
+          setFeedback(filmSeriesMiss(unavailable));
+          if (suggestions.length) setOptions({
+            label: "Suggested titles",
+            titles: suggestions.map((suggestion) => ({ ...suggestion, query: suggestion.title })),
+          });
+          return;
+        }
+      }
+      const result = await api.findTitle(source, title);
+      if (ticket !== request.current) return;
+      if (result.ok) clearFeedback();
+      else {
         const similar = result.code === "not-found" ? [...new Set(result.similar.filter(Boolean))].slice(0, 4) : [];
-        setFeedback({ text: titleErrorText(mode, title, { ...result, similar }), similar });
+        setFeedback(titleErrorText(source, title, { ...result, similar }));
+        if (similar.length) {
+          setSelection(undefined);
+          setOptions({
+            label: "Suggested titles",
+            titles: similar.map((name) => ({ kind: source, title: name, query: name })),
+          });
+        }
       }
     } catch (error) {
-      setFeedback({ text: error instanceof Error ? error.message : String(error) });
+      if (ticket === request.current) setFeedback(error instanceof Error ? error.message : String(error));
     } finally {
-      setSearching(false);
+      if (ticket === request.current) setSearching(false);
     }
   }
 
@@ -277,11 +369,12 @@ function LookCard({ state }: { state: AppState | null }) {
     try {
       await api.setLook(choice);
     } catch (error) {
-      setFeedback({ text: error instanceof Error ? error.message : String(error) });
+      setFeedback(error instanceof Error ? error.message : String(error));
     }
   }
 
   const chips = mode === "game" ? gameLookChips() : lookChips();
+  const selectedTitle = selection === undefined ? undefined : options?.titles[selection];
 
   return (
     <Card label="Look" className="flex flex-col gap-4">
@@ -332,7 +425,7 @@ function LookCard({ state }: { state: AppState | null }) {
               className="h-11 rounded-[9px] border border-field-line bg-field px-3.5 text-sm text-ink placeholder:text-[#7d8089]"
             />
           </div>
-          <Button type="submit" disabled={searching}>
+          <Button type="submit" disabled={searching || !query.trim()}>
             {searching ? "Finding…" : "Find"}
           </Button>
         </form>
@@ -340,29 +433,31 @@ function LookCard({ state }: { state: AppState | null }) {
 
       {feedback && (
         <p role="alert" className="m-0 text-[13px] text-warn">
-          {feedback.text}
+          {feedback}
         </p>
       )}
 
-      {!!feedback?.similar?.length && (
-        <fieldset className="m-0 min-w-0 border-0 p-0">
-          <legend className="mb-1.5 px-0 text-xs font-semibold text-muted">Suggested titles</legend>
+      {options && (
+        <fieldset disabled={searching} className="m-0 min-w-0 border-0 p-0">
+          <legend className="mb-1.5 px-0 text-xs font-semibold text-muted">{options.label}</legend>
           <div className="grid gap-2">
-            {feedback.similar.map((title) => (
-              <label key={title} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[9px] border border-field-line bg-field px-3 py-2 text-sm text-ink hover:border-control-line has-checked:border-soft">
+            {options.titles.map((option, index) => (
+              <label key={`${option.kind}:${option.title}`} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[9px] border border-field-line bg-field px-3 py-2 text-sm text-ink hover:border-control-line has-checked:border-soft">
                 <input
                   type="radio"
                   name="title-suggestion"
-                  value={title}
-                  checked={suggestion === title}
-                  onChange={() => setSuggestion(title)}
+                  value={index}
+                  checked={selection === index}
+                  onChange={() => setSelection(index)}
                   className="size-[18px] shrink-0 accent-soft"
                 />
-                <span className="min-w-0 wrap-anywhere">{title}</span>
+                <span className="min-w-0 wrap-anywhere">{option.kind === "game" ? option.title : filmSeriesTitleLabel({ kind: option.kind, title: option.title })}</span>
               </label>
             ))}
           </div>
-          <Button className="mt-2.5" disabled={!suggestion || searching} onClick={() => void find(suggestion)}>Apply</Button>
+          <Button className="mt-2.5" disabled={!selectedTitle || searching} onClick={() => {
+            if (selectedTitle) void find(selectedTitle.query, selectedTitle.kind);
+          }}>Apply</Button>
         </fieldset>
       )}
 

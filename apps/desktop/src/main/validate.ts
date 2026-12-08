@@ -1,4 +1,4 @@
-import { GAME_LOOK_NAMES, type GameLookName, LOOK_NAMES, type LookName, MAX_WIZ_BULBS } from "@ambientlight/core";
+import { GAME_LOOK_NAMES, type GameLookName, LOOK_NAMES, type LookName, MAX_WIZ_BULBS, WIZ_MAX_DIMMING, WIZ_MIN_DIMMING } from "@ambientlight/core";
 import { RANGES, UserError } from "@ambientlight/node";
 import type { BardiSetup, LookChoice, TitleKind } from "../shared/api";
 
@@ -64,6 +64,14 @@ function optionalText(value: unknown, name: string): string | undefined {
 
 export function checkBrightness(value: unknown): number {
   const [min, max] = RANGES.brightness;
+  return brightnessInRange(value, min, max);
+}
+
+export function checkBulbBrightness(value: unknown): number {
+  return brightnessInRange(value, WIZ_MIN_DIMMING, WIZ_MAX_DIMMING);
+}
+
+function brightnessInRange(value: unknown, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
     throw new UserError(`Brightness must be a whole number from ${min} to ${max}`);
   }

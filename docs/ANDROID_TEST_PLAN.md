@@ -83,6 +83,24 @@ On December 8, 2026, `npm run check` passed 301 tests. `npm run android:typechec
 
 For physical acceptance, record four WiZ addresses and each bulb’s starting state using the procedure above. Run Windows and Android separately. Select four bulbs, restart the app to confirm the selection persisted, then share a changing screen and check all four lights. Stop and compare each bulb’s readback with its own starting state. On Android, repeat with playback in another app and Stop from the notification. Record physical results separately from the simulated tests.
 
+## Brightness while idle
+
+On Home, drag **Bulb brightness** through several positions while sync is idle. Verify that the bulb changes
+during the drag and that an independent readback matches the final position. With multiple bulbs, check mixed
+levels, off bulbs, and a missing reply. Start sync immediately after an adjustment. Home should switch to
+**Brightness setting** while running. Stop and verify that the last idle level returns. Repeat with the step
+buttons and with TalkBack on a connected handset.
+
+On December 8, 2026, the Windows controller set a real WiZ bulb to 64% and the Android sync task running under
+Node used 52%. Both ran with synthetic frames and an actual LAN bulb. Independent readback confirmed that Stop
+restored the adjusted level and original white mode for each path. The test then restored 3435 K at 43%.
+[WiZ protocol measurements](WIZ_PROTOCOL.md#brightness-only-adjustment)
+
+For Android 1.6.5 (build 12), all 309 repository tests passed, as did Android type-check, native unit tests,
+the release APK build, and APK signature verification. The Drive upload matches local SHA-256
+`85426392e562d7750ae80b48174faeee1e3176a3d97af5aa54d4fe98d171525c`. The physical handset slider check remains open.
+[Download the Android 1.6.5 APK](https://drive.google.com/file/d/1GBhqHkery4MbRiWjnwgyeqETg6KI3u2O/view?usp=drivesdk)
+
 ## Image quality and performance
 
 Use an ordinary local clip with vivid primaries, pale colors, muted green, white, black and rapid cuts. Compare the reported core output with existing color fixtures and judge the room by eye. Record protected playback separately with app, OS and device details. A black frame can also represent a dark scene.

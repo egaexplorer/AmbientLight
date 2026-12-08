@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {it} from 'node:test';
 import {Buffer} from 'buffer';
-import {type PilotState, type SetPilotParams} from '@ambientlight/core';
+import {IdleBulbBrightness, type PilotState, type SetPilotParams} from '@ambientlight/core';
 import {FakeSocket} from '../../../packages/core/test/helpers.js';
 import {runSync} from '../syncTask.js';
 
@@ -16,7 +16,7 @@ const states: PilotState[] = [
 const rgba = Buffer.from([255, 0, 0, 255]).toString('base64');
 const reason = 'Screen sharing ended.';
 
-function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup cancelled') {
+function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup cancelled', idleDimming?: number) {
   const socket = new FakeSocket();
   const originals = new Map(hosts.map((host, index) => [host, states[index]!]));
   const current = new Map(originals);
@@ -37,6 +37,10 @@ function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup 
       if (mode === 'startup cancelled') resolve(reason);
       return [{address, text: JSON.stringify({method, result: current.get(address)})}];
     }
+    if (params.dimming !== undefined && Object.keys(params).length === 1) {
+      current.set(address, {...current.get(address), dimming: params.dimming});
+      return [{address, text: JSON.stringify({method, result: {success: true}})}];
+    }
     if (params.state === undefined) {
       assert.equal(initialReads.size, hosts.length);
       live.set(address, params);
@@ -47,7 +51,7 @@ function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup 
     }
   };
 
-  const finished = runSync({runId: 1, hosts, settings: null}, {
+  const run = () => runSync({runId: 1, hosts, settings: null}, {
     waitForStop: () => stop,
     latestFrame: async () => {
       frames++;
@@ -57,7 +61,19 @@ function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup 
       if (color) resolve(reason);
     },
     async finishSync(...result) { finish = result; },
-  }, async () => socket).finally(() => clearTimeout(deadline));
+  }, async () => socket);
+  const finished = (async () => {
+    if (idleDimming !== undefined) {
+      const idleSocket = new FakeSocket();
+      idleSocket.responder = socket.responder;
+      const brightness = new IdleBulbBrightness(async () => idleSocket);
+      const adjustment = brightness.change(hosts, idleDimming);
+      await brightness.finish();
+      const levels = await adjustment;
+      assert.equal(levels.filter(level => level.status === 'on' && level.value === idleDimming).length, 3);
+    }
+    await run();
+  })().finally(() => clearTimeout(deadline));
 
   return {socket, originals, current, live, restores, finished, get frames() { return frames; }, get finish() { return finish; }};
 }
@@ -74,6 +90,17 @@ it('fans one captured frame out to four bulbs and verifies each original state o
   assert.deepEqual(run.finish, [1, `${reason} Original bulb settings restored and verified.`, 'verified', []]);
   assert.equal(run.socket.listenerCount, 0);
   assert.equal(run.socket.closed, true);
+});
+
+it('restores the last idle adjustment when screen sync stops', async () => {
+  const run = setup('normal', 82);
+  await run.finished;
+  const expected = new Map(hosts.map((host, index) => {
+    const state = states[index]!;
+    return [host, state.state ? {...state, dimming: 82} : state];
+  }));
+  assert.deepEqual(run.current, expected);
+  assert.equal(run.finish?.[2], 'verified');
 });
 
 it('finishes all four restore attempts and reports the bulb whose readback still differs', async () => {

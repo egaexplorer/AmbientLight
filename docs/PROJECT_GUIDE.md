@@ -19,7 +19,11 @@ The project began with the November 21, 2026 specification in the [Google Drive 
 Use the `docs` subfolder of `Screen-Sync Ambilight` to find and save AmbientLight test builds and related
 documents. [Open the Drive folder](https://drive.google.com/drive/folders/1E_X1_BgglnN0eX0P6U3Xn6NFl_XIjNKB)
 
-The latest standalone Android test APK is version 1.6.4 (build 11). It adds multi-bulb WiZ sync, migrates the
+The latest standalone Android test APK is version 1.6.5 (build 12). Adjust WiZ bulbs on Home before starting
+sync. **Film & series** searches Wikipedia and TVmaze together and lets you choose if both find a match.
+[Download the Android 1.6.5 APK](https://drive.google.com/file/d/1GBhqHkery4MbRiWjnwgyeqETg6KI3u2O/view?usp=drivesdk)
+
+Android 1.6.4 (build 11) adds multi-bulb WiZ sync, migrates the
 saved bulb into the selection, and verifies each bulb’s restoration. The four-bulb automated tests passed on
 Android and Windows. [Download the Android 1.6.4 APK](https://drive.google.com/file/d/1NwSiKoTTqEC0vRUHNwzpYgDE0jv65WWX/view?usp=drivesdk)
 

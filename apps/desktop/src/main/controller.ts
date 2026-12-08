@@ -1,11 +1,18 @@
 import {
   discoverBulbs,
   FILM_LOOKS,
+  type FilmSeriesKind,
+  type FilmSeriesMatch,
+  filmSeriesMatchTitle,
   type FrameReport,
   GAME_LOOKS,
   identifyBulb,
+  IdleBulbBrightness,
+  normalizeTitle,
+  searchFilmAndSeries,
   type ScreenCapturer,
   type SessionLight,
+  splitYear,
   SyncSession,
   tuneLook,
   type UdpSocket,
@@ -24,6 +31,7 @@ import type {
   AppState,
   BardiSetup,
   DiscoverResult,
+  FilmSeriesSearch,
   FrameView,
   IdentifyOutcome,
   LookChoice,
@@ -43,7 +51,8 @@ export interface Platform {
   createSocket(options?: { broadcast?: boolean }): Promise<UdpSocket>;
   createCapturer(config: AppConfig): ScreenCapturer;
   broadcastAddresses(): string[];
-  lookForTitle(kind: TitleKind, title: string): Promise<ChosenLook & { info: TitleInfo }>;
+  lookupTitle(kind: FilmSeriesKind, title: string): Promise<TitleInfo>;
+  lookForTitle(kind: TitleKind, title: string, info?: TitleInfo): Promise<ChosenLook & { info: TitleInfo }>;
   now(): number;
   /** How long discovery listens, in ms. */
   discoverMs?: number;
@@ -68,6 +77,7 @@ export class AppController {
   private readonly events: ControllerEvents;
   private config: AppConfig;
   private look: LookChoice | null = null;
+  private filmSeriesSearch?: { title: string; matches: FilmSeriesMatch[] };
   private session: SyncSession | undefined;
   private capturer: ScreenCapturer | undefined;
   private socket: UdpSocket | undefined;
@@ -76,12 +86,16 @@ export class AppController {
   private notRestored: string[] = [];
   private views: FrameViews | undefined;
   private starting: Promise<AppState> | undefined;
+  private readonly bulbBrightness: IdleBulbBrightness;
+  private changingBulbs = false;
+  private closing = false;
   private savingBardi = false;
 
   constructor(platform: Platform, events: ControllerEvents) {
     this.platform = platform;
     this.events = events;
     this.config = platform.loadConfig();
+    this.bulbBrightness = new IdleBulbBrightness(() => platform.createSocket());
   }
 
   getState(): AppState {
@@ -91,7 +105,7 @@ export class AppController {
       bulbs: [...this.config.bulbs],
       ...(bardiIp ? { bardiIp } : {}),
       ...(bardiDeviceId ? { bardiDeviceId } : {}),
-      sync: this.session?.state ?? (this.starting ? "starting" : "idle"),
+      sync: this.starting && (!this.session || this.session.state === "idle") ? "starting" : this.session?.state ?? "idle",
       look: this.look,
       error: this.error,
       notRestored: [...this.notRestored],
@@ -123,7 +137,8 @@ export class AppController {
   }
 
   async identify(ip: string): Promise<IdentifyOutcome> {
-    if (this.session && this.session.state !== "idle" && this.config.bulbs.includes(ip)) {
+    await this.bulbBrightness.finish();
+    if (this.isRunning() && this.config.bulbs.includes(ip)) {
       return { ok: false, message: "Stop syncing first: the sync would cover the blink." };
     }
     try {
@@ -137,10 +152,17 @@ export class AppController {
   /** Saves the bulb list. While syncing, the old bulbs are restored and the new ones take over. */
   async setBulbs(ips: string[]): Promise<AppState> {
     if (this.savingBardi) throw new UserError("Wait until the BARDI setup finishes.");
+    if (this.changingBulbs) throw new UserError("Wait until the WiZ bulb selection is saved.");
     if (ips.some((ip) => ip === this.platform.bardi?.ip)) throw new UserError("That IP address is already set up as a BARDI bulb.");
     const wasRunning = this.isRunning();
-    if (wasRunning) await this.stopSync();
-    this.config = this.platform.saveConfig({ ...this.config, bulbs: [...ips] });
+    this.changingBulbs = true;
+    try {
+      await this.bulbBrightness.finish();
+      if (wasRunning) await this.stopSync();
+      this.config = this.platform.saveConfig({ ...this.config, bulbs: [...ips] });
+    } finally {
+      this.changingBulbs = false;
+    }
     if (wasRunning && (ips.length > 0 || this.platform.bardi?.ip)) return this.startSync();
     return this.publish();
   }
@@ -167,15 +189,33 @@ export class AppController {
     }
   }
 
+  async searchFilmAndSeries(title: string): Promise<FilmSeriesSearch> {
+    if (!normalizeTitle(splitYear(title).name)) throw new UserError("Enter a film or series title.");
+    // Keep the exact metadata until selection, including when the disk cache could not be written.
+    const search: { title: string; matches: FilmSeriesMatch[] } = { title, matches: [] };
+    this.filmSeriesSearch = search;
+    const result = await searchFilmAndSeries(async (kind) => {
+      try {
+        return { found: await this.platform.lookupTitle(kind, title), similar: [] };
+      } catch (error) {
+        if (error instanceof TitleError && error.code === "not-found") return { similar: error.similar };
+        throw error;
+      }
+    });
+    search.matches = result.matches;
+    return { ...result, matches: result.matches.map((match) => ({ kind: match.kind, title: filmSeriesMatchTitle(match) })) };
+  }
+
   async findTitle(kind: TitleKind, title: string): Promise<TitleResult> {
     try {
-      const chosen = await this.platform.lookForTitle(kind, title);
-      const { info } = chosen;
+      const search = this.filmSeriesSearch;
+      const info = search?.title === title ? search.matches.find((match) => match.kind === kind)?.info : undefined;
+      const chosen = await this.platform.lookForTitle(kind, title, info);
       const found = {
-        title: info.title,
-        genres: info.genres,
-        source: info.source,
-        url: info.url,
+        title: chosen.info.title,
+        genres: chosen.info.genres,
+        source: chosen.info.source,
+        url: chosen.info.url,
         ...(chosen.tuning ? { tuning: chosen.tuning } : {}),
         ...(chosen.aiError !== undefined ? { aiError: chosen.aiError } : {}),
       };
@@ -211,9 +251,26 @@ export class AppController {
     return this.publish();
   }
 
+  readBulbBrightness() {
+    this.requireIdleBrightness();
+    return this.bulbBrightness.read(this.config.bulbs);
+  }
+
+  setBulbBrightness(value: number) {
+    this.requireIdleBrightness();
+    return this.bulbBrightness.change(this.config.bulbs, value);
+  }
+
+  private requireIdleBrightness(): void {
+    if (this.isRunning() || this.changingBulbs || this.closing) {
+      throw new UserError("Adjust bulb brightness when sync is idle.");
+    }
+  }
+
   async startSync(): Promise<AppState> {
     if (this.starting) return this.starting;
     if (this.isRunning()) return this.getState();
+    if (this.changingBulbs || this.closing) throw new UserError("Wait until the current action finishes.");
     if (this.savingBardi) throw new UserError("Wait until the BARDI setup finishes.");
     if (this.config.bulbs.length === 0 && !this.platform.bardi?.ip) throw new UserError("Add a bulb first: press Find bulbs.");
     this.starting = this.startSession();
@@ -227,6 +284,7 @@ export class AppController {
   }
 
   private async startSession(): Promise<AppState> {
+    await this.bulbBrightness.finish();
     this.error = null;
     this.notRestored = [];
     try {
@@ -289,6 +347,8 @@ export class AppController {
 
   /** Restores the bulbs and releases the capture helper and the socket. Call before the app quits. */
   async shutdown(): Promise<void> {
+    this.closing = true;
+    await this.bulbBrightness.finish();
     await this.stopSync();
     await this.socket?.close();
     this.socket = undefined;

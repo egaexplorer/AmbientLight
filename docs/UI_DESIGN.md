@@ -67,8 +67,10 @@ The Home screen and the Find bulbs dialog (`apps/desktop/src/renderer`), as in t
   couldn't be brought back. It becomes "hide" with the tray.
 - **Sidebar:** only Home, until the other screens exist.
 - **Find bulbs** also lists configured bulbs that didn't answer ("Not answering"), so they can be kept or dropped.
-- **Brightness slider** on Home, under the live colors (added 2026-11-23, also in the wireframe): the user asked for a
-  brightness control before the Tuning page exists. It sends at most one change per 150 ms while dragging.
+- **Brightness slider** on Home, under the live colors. While idle it shows the selected WiZ bulbs' actual
+  brightness. During sync it shows the saved sync setting. It sends at most one change per 150 ms while dragging.
+  On December 8, 2026, the Windows UI showed **Mixed** for two fake bulbs, sent updates to both during a mouse
+  drag, and confirmed 76% on release. A simulated running state displayed the saved 100% sync setting.
 - **Bulbs strip:** the chip shows the IP without the "Ready" badge; that needs `checkBulb`, which comes with the
   Bulbs page.
 - **Game tab** in the Look card (added 2026-11-24, not in the wireframe yet): the card is titled "Look", the tab
@@ -80,9 +82,9 @@ The Home screen and the Find bulbs dialog (`apps/desktop/src/renderer`), as in t
 - **AI setup** below the title search lets the user save, replace or remove a Gemini or Groq key. The collapsed row
   shows the provider in use and indicates when it comes from the environment. The app clears the masked input after
   submission and uses the saved credentials on the next title search.
-- **Suggested titles** appears automatically below a Film, Series or Game search when there is no exact match and
-  the source returns similar titles. The list shows each option with its full title and any TVmaze premiere year.
-  Choose a title, then select **Apply** to look it up in the same category. The current look stays active until a match succeeds.
+- **Film & series** searches Wikipedia and TVmaze together. When both have an exact match, choose the labeled film
+  or series and select **Apply**. **Suggested titles** shows near matches when there is no exact match. Each option
+  uses its own source and shows the year when available. The current look stays active until a match is applied.
   After an empty result or lookup error, the user can edit the title or use the manual presets.
 - **Keyboard shortcuts** (added 2026-11-26, not in the wireframe yet): the user asked to change the look without
   bringing the app forward. The user chose:
@@ -114,8 +116,9 @@ What backs each control. "IPC" names the `window.ambient` call (see ARCHITECTURE
 | Home | Start/Stop sync | IPC `sync.start` / `sync.stop` → `SyncSession` (restores the bulbs on stop) |
 | Home | Live colors: screen average, hue source, bulb | `sync:frame` events (`FrameReport.average`, `.color`, `previewRgb(output)`), 10 per second |
 | Home | Status pill and stats | `sync:state`, fps and capture ms from `sync:frame` |
-| Home | Film / Series / Game / Pick a look | IPC `findTitle` (Wikipedia or TVmaze, cached) → `lookForGenres`, or `gameLookForGenres` for a game; or a look chip (`LOOK_NAMES` + `FILM_LOOKS`, or on the Game tab `GAME_LOOK_NAMES` + `GAME_LOOKS`). `LookChoice.set` says which (`"film"` or `"game"`) |
-| Home | Brightness setting slider (10–150%, 100% = the look as designed) | `setBrightness` saves the setting and applies it through `syncOptionsFor`. Home reports `AppState.brightnessCap` as a separate bulb maximum for the confirmed setting. |
+| Home | Film & series / Game / Pick a look | IPC `searchFilmAndSeries` checks both cached sources before `findTitle` applies a recommendation. Game uses `findTitle` with Wikipedia. Preset chips use the shared film and game catalogs. |
+| Home | Bulb brightness while idle (10–100%) | `readBulbBrightness` reads the selected WiZ bulbs. `setBulbBrightness` adjusts them by UDP and shows confirmed levels and per-bulb problems. Start waits for the pending adjustment before taking its restoration snapshot. |
+| Home | Brightness setting during sync (10–150%, 100% = the look as designed) | `setBrightness` saves the setting and applies it through `syncOptionsFor`. Home reports `AppState.brightnessCap` as a separate bulb maximum for the confirmed setting. A BARDI-only setup shows this control while idle too. |
 | Home | Bulbs strip | `bulbs` in the config; Find bulbs opens the dialog |
 | Home | Keyboard shortcuts button | Opens the Shortcuts dialog |
 | Shortcuts | Key table | IPC `getShortcuts` → `GlobalShortcuts.view()`: each action's accelerator and whether `globalShortcut.register` took it |

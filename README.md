@@ -130,14 +130,18 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
 - **Start sync** captures with the same GDI helper as the CLI. WiZ matched `npm run sync` at 20 FPS and the
   color from `npm run once` for the same picture. BARDI sends up to five updates per second on its own connection.
   **Stop sync**, closing the window or quitting all put the bulbs back the way they were.
-- **Look**: type a film, series or game title (Wikipedia, TVmaze or Wikipedia, as `--film` / `--series` / `--game`)
-  or pick a look. When a search has no exact match, any **Suggested titles** appear below the search field.
-  Choose one and select **Apply**. A successful match applies its look, including during sync. The Game tab shows game looks.
-  The other tabs show film looks. With an AI key, a found title's look is [tuned by AI](#ai-tuning-optional).
+- In **Look**, search for a film or TV series from the **Film & series** tab. One search checks Wikipedia and TVmaze.
+  If both have an exact match, choose the title you meant. You can add a year in parentheses to narrow the search.
+  Choose from **Suggested titles** when available, or browse the presets. A single exact match or a selected title
+  applies its look, including during sync. **Game** has its own presets and Wikipedia search. With an AI key,
+  a found title's look is [tuned by AI](#ai-tuning-optional).
   The box under the title says what changed and why, or why the AI wasn't used. Clicking the look's chip goes back
   to the plain genre look.
   Use **AI setup** below title search to save your API key before the demo.
-- **Brightness setting** on Home runs from 10% to 150%. At 100%, the look runs as designed. A setting of 150%
+- While sync is idle, **Bulb brightness** on Home adjusts the selected WiZ bulbs that are on as you drag, from
+  10% to 100%. **Mixed** means the bulbs report different levels. Turn on any off bulbs in WiZ, then use
+  **Refresh bulbs**. Start snapshots the adjusted level so Stop returns the bulbs to it.
+- During sync, **Brightness setting** runs from 10% to 150%. At 100%, the look runs as designed. A setting of 150%
   gives 1.5× the intended brightness, up to the bulb's 100% maximum. Horror can reach about 23%, 45%, or 68%
   at settings of 50%, 100%, or 150%. The control shows your setting separately from the bulb's maximum and saves
   your changes while syncing.
@@ -152,7 +156,7 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
   | `Ctrl+Alt+0` | No look (plain sync) |
   | `Ctrl+Alt+G` | Switch the keys above between film and game looks. Picking a look anywhere brings its set along |
   | `Ctrl+Alt+S` | Start or stop sync |
-  | `Ctrl+Alt+=` / `Ctrl+Alt+-` | Brightness to the next 10 % up or down |
+  | `Ctrl+Alt+=` / `Ctrl+Alt+-` | Saved sync brightness setting to the next 10% up or down |
 
   **Keyboard shortcuts** on Home lists them and says if one couldn't be used ("Taken by another program"). To change
   them, edit `shortcuts.json` next to the settings file (the app writes it with the defaults on the first start),
@@ -448,6 +452,9 @@ The Android [standalone test APK](apps/android/README.md) can read, briefly chan
 
 Android can also discover WiZ bulbs over Wi-Fi. See the [Android runbook](apps/android/README.md#automatic-discovery) for the emulator launch command.
 
-The standalone Android 1.6.4 test APK syncs selected WiZ bulbs at 10 FPS. Choose and verify the bulbs, preview any of 15 film or game looks, and adjust brightness and response while another app is being shared. On Android, Windows, and the CLI, 100% brightness shows the look as designed. Stop restores each bulb’s original state and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb list, applied look and tuning. [Android runbook](apps/android/README.md) · [Android test APK downloads](docs/PROJECT_GUIDE.md#project-files-on-google-drive)
+The standalone Android 1.6.5 test APK syncs selected WiZ bulbs at 10 FPS. Adjust **Bulb brightness** before sync, or preview a film or game look and tune it while sharing another app. On Android, Windows, and the CLI, a sync brightness setting of 100% shows the look as designed. Stop restores each bulb’s state from before sync and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb list, applied look and tuning. [Android runbook](apps/android/README.md) · [Android test APK downloads](docs/PROJECT_GUIDE.md#project-files-on-google-drive)
 
 In the Android Look preview, **Illustrative room lighting** shows the same room relit for each preset, including the light reflected from the floor and walls. The photo responds subtly to changes in brightness and warmth. [Look preview](docs/ANDROID_UI_UX.md#phone-tablet-and-future-android-tv)
+
+On Android, **Find by title** has one **Film & series** search. Pick a title if both sources
+match, then preview and apply its look. [Android title search](apps/android/README.md#find-a-look-by-title)

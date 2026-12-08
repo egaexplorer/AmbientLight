@@ -1,6 +1,6 @@
 import {
   AI_PROVIDERS, FILM_LOOKS, GAME_LOOKS, asTitleTuning, checkTuning, gameLookForGenres,
-  lookForGenres, normalizeTitle, pickFilm, pickGame, pickSeries, splitYear, tuningRequest,
+  lookForGenres, normalizeTitle, pickFilm, pickGame, pickSeries, searchFilmAndSeries, splitYear, tuningRequest,
   TUNING_TIMEOUT_MS, TUNING_VERSION, type AiProvider, type TitleInfo, type TitleKind, type TitleTuning,
 } from '@ambientlight/core';
 import type {LookId} from './settings';
@@ -64,13 +64,13 @@ async function requestJson(url: string, init: RequestInit, service: string, time
   } finally { clearTimeout(timer); }
 }
 
-export async function findLook(kind: TitleKind, input: string, store: TitleStore, send = fetch): Promise<TitleMatch> {
+async function lookupTitle(kind: TitleKind, input: string, store: TitleStore, send: typeof fetch) {
   const {name, year} = splitYear(input);
   const normalized = normalizeTitle(name);
   if (!normalized) throw new LookupError('Enter a title to search.');
   const key = JSON.stringify(['title', kind, normalized, year]);
   const hit = readMatch(await cached(store, key));
-  if (hit) return hit;
+  if (hit) return {found: hit.info, similar: [], match: hit};
   const service = kind === 'series' ? 'TVmaze' : 'Wikipedia';
   const query = [name, year, kind === 'game' ? 'video game' : 'film'].filter(Boolean).join(' ');
   const url = kind === 'series'
@@ -81,12 +81,27 @@ export async function findLook(kind: TitleKind, input: string, store: TitleStore
   const pick = kind === 'series' ? pickSeries : kind === 'game' ? pickGame : pickFilm;
   let result: ReturnType<typeof pick>;
   try { result = pick(body, input); } catch { throw new LookupError(`${service} returned an unreadable result.`); }
-  if (!result.found) throw new LookupError('No exact match. Try the full title or add a year in parentheses.', [...new Set(result.similar)].slice(0, 4));
   const info = result.found;
+  const match = info && readMatch({kind, info, look: recommendation(kind, info.genres)});
+  if (match) await remember(store, key, match);
+  return {...result, match};
+}
+
+export function matchTitle(kind: TitleKind, info: TitleInfo): TitleMatch {
   const match = readMatch({kind, info, look: recommendation(kind, info.genres)});
   if (!match) throw new LookupError(`Found ${info.title}, but couldn’t recommend a look. Choose a preset.`);
-  await remember(store, key, match);
   return match;
+}
+
+export async function findLook(kind: TitleKind, input: string, store: TitleStore, send = fetch): Promise<TitleMatch> {
+  const {found, similar, match} = await lookupTitle(kind, input, store, send);
+  if (!found) throw new LookupError('No exact match. Try the full title or add a year in parentheses.', [...new Set(similar)].slice(0, 4));
+  return match ?? matchTitle(kind, found);
+}
+
+export async function findFilmAndSeries(input: string, store: TitleStore, send = fetch) {
+  if (!normalizeTitle(splitYear(input).name)) throw new LookupError('Enter a title to search.');
+  return searchFilmAndSeries(kind => lookupTitle(kind, input, store, send));
 }
 
 export async function tuneTitle(match: TitleMatch, provider: AiProvider, store: TitleStore, send = fetch): Promise<TitleTuning> {

@@ -47,6 +47,17 @@ no power and answers nothing. `npm run on` / `npm run off` send these with `setP
 Send only the fields that change. `sanitizeSetPilot()` clamps and rounds everything, because
 out-of-range values are a common cause of silently ignored commands.
 
+### Brightness-only adjustment
+
+On December 8, 2026, a LAN test on the ESP25_SHRGB_01 (firmware 1.38.0) sent `setPilot` with only
+`{"dimming":58}` while the bulb was on. Immediate and 350 ms readbacks showed 40% changed to 58% in all three
+modes. WiZ retained 4200 K in white mode, `r=180,g=0,b=90,c=30,w=35` in color mode, and scene 4 with
+speed 110 in scene mode. With software power off, a request for 44% was acknowledged. Readback still showed
+off at 58% in scene 4. The test restored and verified the original on state at 3435 K and 43%.
+
+The apps skip off bulbs. For an on bulb, they confirm dimming and the active mode with `getPilot`, since the
+acknowledgement alone can arrive even when the light kept its prior settings.
+
 ## `getPilot`: read the state
 
 ```json

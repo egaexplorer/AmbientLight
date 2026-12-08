@@ -30,6 +30,7 @@ export {
   defaultCacheDir,
   findTitle,
   lookForTitle,
+  lookForTitleInfo,
   pickFilm,
   pickGame,
   pickSeries,
