@@ -80,9 +80,9 @@ The Home screen and the Find bulbs dialog (`apps/desktop/src/renderer`), as in t
 - **AI setup** below the title search lets the user save, replace or remove a Gemini or Groq key. The collapsed row
   shows the provider in use and indicates when it comes from the environment. The app clears the masked input after
   submission and uses the saved credentials on the next title search.
-- **Suggested titles** appears under a Film, Series or Game search when there is no exact match and the source
-  returns similar titles. The dropdown keeps title qualifiers and TVmaze premiere years where available. Choose a
-  title, then select **Apply** to look it up in the same category. The current look stays active until a match succeeds.
+- **Suggested titles** appears automatically below a Film, Series or Game search when there is no exact match and
+  the source returns similar titles. The list shows each option with its full title and any TVmaze premiere year.
+  Choose a title, then select **Apply** to look it up in the same category. The current look stays active until a match succeeds.
   After an empty result or lookup error, the user can edit the title or use the manual presets.
 - **Keyboard shortcuts** (added 2026-11-26, not in the wireframe yet): the user asked to change the look without
   bringing the app forward. The user chose:

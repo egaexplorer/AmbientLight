@@ -207,7 +207,7 @@ Android TV follows phone acceptance. See the [landscape design study and remote 
       Prevent direct writes during sync startup and Stop restoration. The next Start should snapshot the adjusted
       bulb state so Stop brings the room back to that brightness.
 - [x] **Let Windows users choose a similar title.** After a film, series, or game lookup misses, the Look card
-      shows available suggestions in a dropdown. Choose a title and select **Apply** to look it up in the same
+      shows available suggestions directly below search. Choose a title and select **Apply** to look it up in the same
       category. The current look stays active until a match succeeds. Verified keyboard selection, titles that
       differ by year, empty suggestions, and lookup errors with mock results.
       [Desktop UI design](UI_DESIGN.md#built-so-far-2026-11-23)

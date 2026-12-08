@@ -345,20 +345,25 @@ function LookCard({ state }: { state: AppState | null }) {
       )}
 
       {!!feedback?.similar?.length && (
-        <div className="flex flex-wrap items-end gap-2.5">
-          <label className="flex min-w-0 flex-[1_1_280px] flex-col gap-1.5 text-xs text-muted">
-            Suggested titles
-            <select
-              value={suggestion}
-              onChange={(event) => setSuggestion(event.target.value)}
-              className="h-11 w-full truncate rounded-[9px] border border-field-line bg-field px-3 text-sm text-ink scheme-dark"
-            >
-              <option value="" disabled>Choose a title</option>
-              {feedback.similar.map((title) => <option key={title} value={title}>{title}</option>)}
-            </select>
-          </label>
-          <Button disabled={!suggestion || searching} onClick={() => void find(suggestion)}>Apply</Button>
-        </div>
+        <fieldset className="m-0 min-w-0 border-0 p-0">
+          <legend className="mb-1.5 px-0 text-xs font-semibold text-muted">Suggested titles</legend>
+          <div className="grid gap-2">
+            {feedback.similar.map((title) => (
+              <label key={title} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[9px] border border-field-line bg-field px-3 py-2 text-sm text-ink hover:border-control-line has-checked:border-soft">
+                <input
+                  type="radio"
+                  name="title-suggestion"
+                  value={title}
+                  checked={suggestion === title}
+                  onChange={() => setSuggestion(title)}
+                  className="size-[18px] shrink-0 accent-soft"
+                />
+                <span className="min-w-0 wrap-anywhere">{title}</span>
+              </label>
+            ))}
+          </div>
+          <Button className="mt-2.5" disabled={!suggestion || searching} onClick={() => void find(suggestion)}>Apply</Button>
+        </fieldset>
       )}
 
       {mode !== "pick" && <AiSetup />}

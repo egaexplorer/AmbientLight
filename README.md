@@ -130,8 +130,8 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
   color from `npm run once` for the same picture. BARDI sends up to five updates per second on its own connection.
   **Stop sync**, closing the window or quitting all put the bulbs back the way they were.
 - **Look**: type a film, series or game title (Wikipedia, TVmaze or Wikipedia, as `--film` / `--series` / `--game`)
-  or pick a look. If there's no exact match and similar titles are available, choose one from **Suggested titles**
-  and select **Apply**. A successful match applies its look, including during sync. The Game tab shows game looks.
+  or pick a look. When a search has no exact match, any **Suggested titles** appear below the search field.
+  Choose one and select **Apply**. A successful match applies its look, including during sync. The Game tab shows game looks.
   The other tabs show film looks. With an AI key, a found title's look is [tuned by AI](#ai-tuning-optional).
   The box under the title says what changed and why, or why the AI wasn't used. Clicking the look's chip goes back
   to the plain genre look.
