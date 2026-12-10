@@ -9,6 +9,9 @@ const MAX_VIVID_WEIGHT = 10;
 
 /** Hue histogram size for `colorMode: "dominant"`: 36 bins of 10°. */
 const HUE_BINS = 36;
+const BIN_FIELDS = 5;
+const BIN_WEIGHT = 3;
+const BIN_VOTES = 4;
 /**
  * A hue family is the peak bin ± this many bins (50° in all). Close hues such as red and orange still blend;
  * distant ones such as red and green never do.
@@ -103,109 +106,151 @@ function binDistance(a: number, b: number): number {
  * nearly white.
  */
 export function analyzeFrame(frame: PixelFrame, options: AnalyzeOptions = {}): FrameColors {
-  const { data, width, height, channels } = frame;
-  const step = Math.max(1, Math.floor(options.step ?? 1));
-  const total = width * height * channels;
-  const vividGain = clamp01(options.colorWeighting ?? 0) * (MAX_VIVID_WEIGHT - 1);
-  const dominant = (options.colorMode ?? "dominant") === "dominant";
+  const totals = new FrameColorTotals();
+  new FrameSampler(frame, options).scan(0, frame.width * frame.height, Math.max(1, Math.floor(options.step ?? 1)), [totals]);
+  return totals.colors(options.preferHue);
+}
 
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 0 || height < 0) {
-    throw new RangeError(`Invalid frame size ${width}x${height}`);
+/** Reusable analysis for one region. Each bin stores weighted RGB, weight, and votes. */
+export class FrameColorTotals {
+  private readonly bins = new Float64Array(HUE_BINS * BIN_FIELDS);
+  private red = 0;
+  private green = 0;
+  private blue = 0;
+  private count = 0;
+  private change = 0;
+  private weightedRed = 0;
+  private weightedGreen = 0;
+  private weightedBlue = 0;
+  private weight = 0;
+  private hasHue = false;
+
+  reset(): void {
+    this.red = this.green = this.blue = this.count = this.change = 0;
+    this.weightedRed = this.weightedGreen = this.weightedBlue = this.weight = 0;
+    if (this.hasHue) this.bins.fill(0);
+    this.hasHue = false;
   }
-  if (data.length < total) {
-    throw new RangeError(
-      `Frame buffer too small: expected ${total} bytes for ${width}x${height}x${channels}, got ${data.length}`,
-    );
-  }
 
-  const [ri, gi, bi] = frame.order === "bgr" ? [2, 1, 0] : [0, 1, 2];
-  const stride = channels * step;
-  const minChroma = MIN_CHROMA * 255;
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  let n = 0;
-  // Weighted sums over every pixel ("average" mode) and over neutral pixels only ("dominant" mode).
-  let wr = 0;
-  let wg = 0;
-  let wb = 0;
-  let w = 0;
-  let nr = 0;
-  let ng = 0;
-  let nb = 0;
-  let nw = 0;
-  // Per hue bin: weighted linear sums, total weight, and votes.
-  const binR = new Float64Array(HUE_BINS);
-  const binG = new Float64Array(HUE_BINS);
-  const binB = new Float64Array(HUE_BINS);
-  const binW = new Float64Array(HUE_BINS);
-  const votes = new Float64Array(HUE_BINS);
-  let anyVotes = false;
-
-  for (let i = 0; i < total; i += stride) {
-    const sr = data[i + ri]!;
-    const sg = data[i + gi]!;
-    const sb = data[i + bi]!;
-    const lr = SRGB_TO_LINEAR[sr]!;
-    const lg = SRGB_TO_LINEAR[sg]!;
-    const lb = SRGB_TO_LINEAR[sb]!;
-    r += lr;
-    g += lg;
-    b += lb;
-    n++;
-
-    const max = Math.max(sr, sg, sb);
-    const min = Math.min(sr, sg, sb);
-    const vividness = (max - min) / 255;
-    const weight = 1 + vividGain * vividness * vividness;
-    wr += lr * weight;
-    wg += lg * weight;
-    wb += lb * weight;
-    w += weight;
-
-    if (!dominant) continue;
-    if (max - min < minChroma) {
-      nr += lr * weight;
-      ng += lg * weight;
-      nb += lb * weight;
-      nw += weight;
+  add(r: number, g: number, b: number, weight: number, vividness: number, bin: number, change: number): void {
+    this.red += r;
+    this.green += g;
+    this.blue += b;
+    this.count++;
+    this.change += change;
+    if (bin < 0) {
+      this.weightedRed += r * weight;
+      this.weightedGreen += g * weight;
+      this.weightedBlue += b * weight;
+      this.weight += weight;
     } else {
-      const bin = hueBin(sr, sg, sb, max, min);
-      binR[bin] = binR[bin]! + lr * weight;
-      binG[bin] = binG[bin]! + lg * weight;
-      binB[bin] = binB[bin]! + lb * weight;
-      binW[bin] = binW[bin]! + weight;
-      votes[bin] = votes[bin]! + vividness;
-      anyVotes = true;
+      const start = bin * BIN_FIELDS;
+      const bins = this.bins;
+      bins[start] = bins[start]! + r * weight;
+      bins[start + 1] = bins[start + 1]! + g * weight;
+      bins[start + 2] = bins[start + 2]! + b * weight;
+      bins[start + BIN_WEIGHT] = bins[start + BIN_WEIGHT]! + weight;
+      bins[start + BIN_VOTES] = bins[start + BIN_VOTES]! + vividness;
+      this.hasHue = true;
     }
   }
 
-  if (n === 0) return { average: { r: 0, g: 0, b: 0 }, color: { r: 0, g: 0, b: 0 } };
-  const average = { r: linearToSrgb(r / n), g: linearToSrgb(g / n), b: linearToSrgb(b / n) };
-  if (!dominant || !anyVotes) {
-    return { average, color: { r: linearToSrgb(wr / w), g: linearToSrgb(wg / w), b: linearToSrgb(wb / w) } };
+  get meanChange(): number {
+    return this.count ? this.change / (3 * this.count) : 0;
   }
 
-  const peak = dominantBin(votes, options.preferHue);
-  let cr = 0;
-  let cg = 0;
-  let cb = 0;
-  let cw = 0;
-  for (let k = -HUE_WINDOW; k <= HUE_WINDOW; k++) {
-    const bin = (peak + k + HUE_BINS) % HUE_BINS;
-    cr += binR[bin]!;
-    cg += binG[bin]!;
-    cb += binB[bin]!;
-    cw += binW[bin]!;
+  colors(preferHue?: number): FrameColors {
+    if (!this.count) return { average: { r: 0, g: 0, b: 0 }, color: { r: 0, g: 0, b: 0 } };
+    const average = {
+      r: linearToSrgb(this.red / this.count),
+      g: linearToSrgb(this.green / this.count),
+      b: linearToSrgb(this.blue / this.count),
+    };
+    if (!this.hasHue) {
+      return { average, color: {
+        r: linearToSrgb(this.weightedRed / this.weight),
+        g: linearToSrgb(this.weightedGreen / this.weight),
+        b: linearToSrgb(this.weightedBlue / this.weight),
+      } };
+    }
+
+    const peak = dominantBin(this.bins, preferHue);
+    let cr = 0;
+    let cg = 0;
+    let cb = 0;
+    let cw = 0;
+    for (let k = -HUE_WINDOW; k <= HUE_WINDOW; k++) {
+      const start = ((peak + k + HUE_BINS) % HUE_BINS) * BIN_FIELDS;
+      cr += this.bins[start]!;
+      cg += this.bins[start + 1]!;
+      cb += this.bins[start + 2]!;
+      cw += this.bins[start + BIN_WEIGHT]!;
+    }
+    const hue = rgbToHsv({ r: linearToSrgb(cr / cw), g: linearToSrgb(cg / cw), b: linearToSrgb(cb / cw) }).h;
+    const sum = cw + this.weight;
+    return { average, hue, color: {
+      r: linearToSrgb((cr + this.weightedRed) / sum),
+      g: linearToSrgb((cg + this.weightedGreen) / sum),
+      b: linearToSrgb((cb + this.weightedBlue) / sum),
+    } };
   }
-  const hue = rgbToHsv({ r: linearToSrgb(cr / cw), g: linearToSrgb(cg / cw), b: linearToSrgb(cb / cw) }).h;
-  const sum = cw + nw;
-  const color = {
-    r: linearToSrgb((cr + nr) / sum),
-    g: linearToSrgb((cg + ng) / sum),
-    b: linearToSrgb((cb + nb) / sum),
-  };
-  return { average, color, hue };
+}
+
+/** Scan a contiguous span once, feeding each pixel to all regions covering it. */
+export class FrameSampler {
+  private readonly vividGain: number;
+  private readonly minChroma: number;
+  private readonly previous: PixelFrame | undefined;
+
+  constructor(private readonly frame: PixelFrame, options: AnalyzeOptions, previous?: PixelFrame) {
+    const { width, height, channels, data } = frame;
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 0 || height < 0) {
+      throw new RangeError(`Invalid frame size ${width}x${height}`);
+    }
+    const total = width * height * channels;
+    if (data.length < total) {
+      throw new RangeError(`Frame buffer too small: expected ${total} bytes for ${width}x${height}x${channels}, got ${data.length}`);
+    }
+    this.vividGain = clamp01(options.colorWeighting ?? 0) * (MAX_VIVID_WEIGHT - 1);
+    this.minChroma = options.colorMode === "average" ? Infinity : MIN_CHROMA * 255;
+    if (previous?.width === width && previous.height === height && previous.channels === channels) {
+      this.previous = previous;
+    }
+  }
+
+  scan(startPixel: number, endPixel: number, step: number, targets: readonly FrameColorTotals[]): void {
+    const { data, channels, order } = this.frame;
+    const previous = this.previous?.data;
+    const ri = order === "bgr" ? 2 : 0;
+    const bi = 2 - ri;
+    const pr = this.previous?.order === "bgr" ? 2 : 0;
+    const pb = 2 - pr;
+    const vividGain = this.vividGain;
+    const minChroma = this.minChroma;
+    const end = endPixel * channels;
+    const stride = channels * step;
+    const first = targets[0]!;
+    const second = targets[1];
+    for (let i = startPixel * channels; i < end; i += stride) {
+      const sr = data[i + ri]!;
+      const sg = data[i + 1]!;
+      const sb = data[i + bi]!;
+      const max = Math.max(sr, sg, sb);
+      const min = Math.min(sr, sg, sb);
+      const chroma = max - min;
+      const vividness = chroma / 255;
+      const bin = chroma >= minChroma ? hueBin(sr, sg, sb, max, min) : -1;
+      const weight = 1 + vividGain * vividness * vividness;
+      const r = SRGB_TO_LINEAR[sr]!;
+      const g = SRGB_TO_LINEAR[sg]!;
+      const b = SRGB_TO_LINEAR[sb]!;
+      const change = previous ? Math.abs(sr - previous[i + pr]!) +
+        Math.abs(sg - previous[i + 1]!) + Math.abs(sb - previous[i + pb]!) : 0;
+      first.add(r, g, b, weight, vividness, bin, change);
+      second?.add(r, g, b, weight, vividness, bin, change);
+      for (let k = 2; k < targets.length; k++) targets[k]!.add(r, g, b, weight, vividness, bin, change);
+    }
+  }
 }
 
 /**
@@ -236,7 +281,7 @@ export function frameChange(a: PixelFrame, b: PixelFrame, step = 1): number {
  * then moved onto the vote-weighted middle of that window. Several windows can tie, and the first one found
  * may sit to one side of the colors it holds; the shift centers it.
  */
-function dominantBin(votes: Float64Array, preferHue: number | undefined): number {
+function dominantBin(bins: Float64Array, preferHue: number | undefined): number {
   const preferred =
     preferHue !== undefined && Number.isFinite(preferHue)
       ? Math.floor((((preferHue % 360) + 360) % 360) / (360 / HUE_BINS)) % HUE_BINS
@@ -245,7 +290,10 @@ function dominantBin(votes: Float64Array, preferHue: number | undefined): number
   let bestScore = -1;
   for (let center = 0; center < HUE_BINS; center++) {
     let score = 0;
-    for (let k = -HUE_WINDOW; k <= HUE_WINDOW; k++) score += votes[(center + k + HUE_BINS) % HUE_BINS]!;
+    for (let k = -HUE_WINDOW; k <= HUE_WINDOW; k++) {
+      const bin = (center + k + HUE_BINS) % HUE_BINS;
+      score += bins[bin * BIN_FIELDS + BIN_VOTES]!;
+    }
     if (preferred >= 0 && binDistance(center, preferred) <= 1) score *= HUE_STICKINESS;
     if (score > bestScore) {
       best = center;
@@ -256,7 +304,8 @@ function dominantBin(votes: Float64Array, preferHue: number | undefined): number
   let offset = 0;
   let mass = 0;
   for (let k = -HUE_WINDOW; k <= HUE_WINDOW; k++) {
-    const v = votes[(best + k + HUE_BINS) % HUE_BINS]!;
+    const bin = (best + k + HUE_BINS) % HUE_BINS;
+    const v = bins[bin * BIN_FIELDS + BIN_VOTES]!;
     offset += k * v;
     mass += v;
   }

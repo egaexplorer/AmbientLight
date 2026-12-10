@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {it} from 'node:test';
 import {Buffer} from 'buffer';
-import {IdleBulbBrightness, type PilotState, SCREEN_QUADRANTS, type SetPilotParams, wizPower} from '@ambientlight/core';
+import {IdleBulbBrightness, type PilotState, SCREEN_QUADRANTS, type ScreenLayout, type SetPilotParams, wizPower} from '@ambientlight/core';
 import {FakeSocket, QUADRANT_COLORS, quadrantFrame} from '../../../packages/core/test/helpers.js';
 import {defaults} from '../settings.js';
 import {runSync} from '../syncTask.js';
@@ -18,7 +18,7 @@ const rgba = Buffer.from([255, 0, 0, 255]).toString('base64');
 const reason = 'Screen sharing ended.';
 
 function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup cancelled',
-  idle?: {dimming: number} | {powerOff: string}, assigned = false) {
+  idle?: {dimming: number} | {powerOff: string}, layout?: ScreenLayout) {
   const socket = new FakeSocket();
   const originals = new Map(hosts.map((host, index) => [host, states[index]!]));
   const current = new Map(originals);
@@ -47,24 +47,26 @@ function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup 
       assert.equal(initialReads.size, hosts.length);
       live.set(address, params);
       current.set(address, {state: true, ...params});
-      if (assigned && frames === 2 && address === hosts[0]) resolve(reason);
+      if (layout && frames === 2 && address === hosts[0]) resolve(reason);
     } else {
       restores.set(address, params);
       if (mode !== 'restore fails' || address !== hosts[2]) current.set(address, params);
     }
   };
 
-  const initialFrame = quadrantFrame(7, 5, QUADRANT_COLORS, 4);
-  const nextFrame = quadrantFrame(7, 5, [[0, 255, 0], ...QUADRANT_COLORS.slice(1)], 4);
-  const settings = assigned ? JSON.stringify({
+  const [red, green, blue] = QUADRANT_COLORS;
+  const initialFrame = quadrantFrame(7, 5, layout === 'halves' ? [red, green, red, green] : QUADRANT_COLORS, 4);
+  const nextFrame = quadrantFrame(7, 5, layout === 'halves' ? [blue, green, blue, green] : [green, ...QUADRANT_COLORS.slice(1)], 4);
+  const settings = layout ? JSON.stringify({
     ...defaults, hosts, bulbAreas: Object.fromEntries(hosts.map((host, index) => [host, SCREEN_QUADRANTS[index]])),
+    screenLayout: layout, bulbHalfAreas: Object.fromEntries(hosts.map((host, i) => [host, i === 0 ? 'left' : 'right'])),
   }) : null;
   const sentColors: string[] = [];
   const run = () => runSync({runId: 1, hosts, settings}, {
     waitForStop: () => stop,
     latestFrame: async () => {
       frames++;
-      if (assigned) {
+      if (layout) {
         const frame = frames === 1 ? initialFrame : nextFrame;
         return {width: frame.width, height: frame.height, rgba: Buffer.from(frame.data).toString('base64')};
       }
@@ -73,7 +75,7 @@ function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup 
     updateSync(_runId, _phase, _detail, color) {
       if (color) {
         sentColors.push(color);
-        if (!assigned) resolve(reason);
+        if (!layout) resolve(reason);
       }
     },
     async finishSync(...result) { finish = result; },
@@ -117,16 +119,18 @@ it('fans one captured frame out to four bulbs and verifies each original state o
   assert.equal(run.socket.closed, true);
 });
 
-it('routes four Android capture quadrants and updates only the changed bulb', async () => {
-  const run = setup('normal', undefined, true);
+for (const layout of ['corners', 'halves'] as const) it(`routes Android capture in ${layout} and updates only the changed bulb`, async () => {
+  const run = setup('normal', undefined, layout);
   await run.finished;
   const live = run.socket.sent.flatMap(({address, message}) => {
     const {method, params} = JSON.parse(message) as {method: string; params: SetPilotParams};
     return method === 'setPilot' && params.state === undefined ? [{address, rgb: [params.r, params.g, params.b]}] : [];
   });
+  const [red, green, blue] = QUADRANT_COLORS;
+  const colors = layout === 'halves' ? [red, green, green, green] : QUADRANT_COLORS;
   assert.deepEqual(live, [
-    ...hosts.map((address, index) => ({address, rgb: QUADRANT_COLORS[index]})),
-    {address: hosts[0], rgb: [0, 255, 0]},
+    ...hosts.map((address, index) => ({address, rgb: colors[index]})),
+    {address: hosts[0], rgb: layout === 'halves' ? blue : green},
   ]);
   assert.equal(run.frames, 2);
   assert.equal(run.sentColors[0], 'rgb(255,0,0)');

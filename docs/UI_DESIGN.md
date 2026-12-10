@@ -128,7 +128,7 @@ What backs each control. "IPC" names the `window.ambient` call (see ARCHITECTURE
 | Shortcut popup | Title and detail | `ambient:toast` from `ShortcutActions` (a look with its set, the set, sync on/off, brightness and cap, or an error), worded by `toastText` |
 | Find bulbs | Search again | IPC `bulbs.discover` (`discoverBulbs` on every adapter's broadcast address) |
 | Find bulbs | Identify | IPC `bulbs.identify` (`identifyBulb` flashes and restores the bulb) |
-| Find bulbs | Add by IP, assign a screen area, Use N bulbs | Save `bulbs` and `bulbAreas` together |
+| Find bulbs | Add by IP, choose **Two halves** or **Four corners**, assign an area, Use N bulbs | Save `bulbs`, `screenLayout`, `bulbAreas`, and `bulbHalfAreas` together |
 | Bulbs | Power | Reuse Home's `readBulbPower` and `setBulbPower` calls when this page is built. |
 | Bulbs | Check | IPC `bulbs.check` (`checkBulb` report and verdict) |
 | Tuning | Scene cut, Updates per second, Colorful areas count more | `sceneCut`, `fps`, `colorWeighting` |

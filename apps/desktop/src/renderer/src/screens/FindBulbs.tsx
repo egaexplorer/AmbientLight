@@ -1,5 +1,8 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { type BulbAreas, type ScreenArea, SCREEN_AREA_LABELS, SCREEN_QUADRANTS, selectedBulbAreas } from "@ambientlight/core";
+import {
+  activeBulbAreas, type BulbLayoutSettings, layoutAreas, type ScreenArea, SCREEN_AREA_LABELS, SCREEN_LAYOUT_LABELS,
+  SCREEN_LAYOUTS, selectedBulbAreas,
+} from "@ambientlight/core";
 import type { BardiSetup, BulbInfo } from "../../../shared/api";
 import { api } from "../api";
 import { Button, CloseIcon } from "../components/ui";
@@ -20,9 +23,9 @@ function mergeRows(found: BulbInfo[], configured: string[]): Row[] {
   return rows;
 }
 
-export function FindBulbsDialog({ configured, areas, bardiIp, bardiDeviceId, syncing, onClose }: {
+export function FindBulbsDialog({ configured, layoutSettings, bardiIp, bardiDeviceId, syncing, onClose }: {
   configured: string[];
-  areas: BulbAreas | undefined;
+  layoutSettings: BulbLayoutSettings;
   bardiIp: string | undefined;
   bardiDeviceId: string | undefined;
   syncing: boolean;
@@ -30,7 +33,11 @@ export function FindBulbsDialog({ configured, areas, bardiIp, bardiDeviceId, syn
 }) {
   const [rows, setRows] = useState<Row[]>(() => configured.map((ip) => ({ ip, silent: true })));
   const [selected, setSelected] = useState<Set<string>>(() => new Set(configured));
-  const [assignments, setAssignments] = useState<BulbAreas>(() => ({ ...areas }));
+  const [draft, setDraft] = useState<BulbLayoutSettings>(() => ({
+    screenLayout: layoutSettings.screenLayout,
+    bulbAreas: layoutSettings.bulbAreas,
+    bulbHalfAreas: layoutSettings.bulbHalfAreas,
+  }));
   const [areaBulb, setAreaBulb] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [status, setStatus] = useState("");
@@ -112,7 +119,10 @@ export function FindBulbsDialog({ configured, areas, bardiIp, bardiDeviceId, syn
     setSaving(true);
     try {
       const ips = rows.filter(({ ip }) => selected.has(ip)).map(({ ip }) => ip);
-      await api.setBulbs(ips, selectedBulbAreas(assignments, ips));
+      await api.setBulbs(ips, selectedBulbAreas(draft.bulbAreas, ips), {
+        screenLayout: draft.screenLayout ?? "corners",
+        bulbHalfAreas: selectedBulbAreas(draft.bulbHalfAreas, ips, "halves"),
+      });
       onClose();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
@@ -169,10 +179,14 @@ export function FindBulbsDialog({ configured, areas, bardiIp, bardiDeviceId, syn
   const count = rows.filter((r) => selected.has(r.ip)).length;
   const noneFound = !searching && rows.every((r) => r.silent);
   const editingArea = areaBulb && selected.has(areaBulb) ? areaBulb : null;
-  const activeArea = editingArea ? assignments[editingArea] ?? "full" : "full";
+  const assignments = activeBulbAreas(draft);
+  const layout = draft.screenLayout ?? "corners";
+  const activeArea = editingArea ? assignments?.[editingArea] ?? "full" : "full";
 
   function chooseArea(area: ScreenArea) {
-    if (editingArea) setAssignments((current) => ({ ...current, [editingArea]: area }));
+    if (!editingArea) return;
+    const field = layout === "halves" ? "bulbHalfAreas" : "bulbAreas";
+    setDraft((current) => ({ ...current, [field]: { ...current[field], [editingArea]: area } }));
   }
 
   return (
@@ -198,6 +212,19 @@ export function FindBulbsDialog({ configured, areas, bardiIp, bardiDeviceId, syn
             {status}
           </span>
         </div>
+
+        <fieldset className="m-0 min-w-0 rounded-xl border border-line px-3 pb-3">
+          <legend className="px-1 text-sm font-semibold">Screen layout</legend>
+          <div className="flex flex-wrap gap-2">
+            {SCREEN_LAYOUTS.map((choice) => (
+              <Button key={choice} variant={choice === layout ? "primary" : "secondary"}
+                aria-pressed={choice === layout} disabled={saving}
+                onClick={() => setDraft((current) => ({ ...current, screenLayout: choice }))}>
+                {SCREEN_LAYOUT_LABELS[choice]}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
 
         {rows.length > 0 && (
           <div className="overflow-x-auto rounded-xl border border-line">
@@ -232,10 +259,10 @@ export function FindBulbsDialog({ configured, areas, bardiIp, bardiDeviceId, syn
                       {row.ip}
                       {selected.has(row.ip) && <button type="button" aria-expanded={editingArea === row.ip}
                         aria-controls={editingArea === row.ip ? "screen-area-picker" : undefined}
-                        aria-label={`Screen area for ${row.ip}, ${SCREEN_AREA_LABELS[assignments[row.ip] ?? "full"]}`}
+                        aria-label={`Screen area for ${row.ip}, ${SCREEN_AREA_LABELS[assignments?.[row.ip] ?? "full"]}`}
                         onClick={() => setAreaBulb(editingArea === row.ip ? null : row.ip)}
                         className="block min-h-8 cursor-pointer whitespace-nowrap rounded text-xs text-soft underline underline-offset-4">
-                        {SCREEN_AREA_LABELS[assignments[row.ip] ?? "full"]}
+                        {SCREEN_AREA_LABELS[assignments?.[row.ip] ?? "full"]}
                       </button>}
                     </td>
                     <td className="px-3 py-1.5 tabular-nums text-soft">{macText(row.mac)}</td>
@@ -259,7 +286,7 @@ export function FindBulbsDialog({ configured, areas, bardiIp, bardiDeviceId, syn
           <fieldset id="screen-area-picker" className="m-0 flex min-w-0 flex-col gap-2.5 rounded-xl border border-line px-4 pb-4">
             <legend className="px-1 text-sm font-semibold">Screen area for {editingArea}</legend>
             <div className="grid grid-cols-2 gap-1.5 rounded-[10px] border border-control-line bg-field p-1.5">
-              {SCREEN_QUADRANTS.map((area) => (
+              {layoutAreas(layout).map((area) => (
                 <Button key={area} variant={activeArea === area ? "primary" : "secondary"}
                   aria-pressed={activeArea === area} disabled={saving} onClick={() => chooseArea(area)}>
                   {SCREEN_AREA_LABELS[area]}

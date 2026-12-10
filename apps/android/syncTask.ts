@@ -1,4 +1,4 @@
-import {previewRgb, SyncSession, WizLight, type ScreenCapturer, type UdpSocket, type WizColor} from '@ambientlight/core';
+import {activeBulbAreas, previewRgb, SyncSession, WizLight, type ScreenCapturer, type UdpSocket, type WizColor} from '@ambientlight/core';
 import {Buffer} from 'buffer';
 import {snapshot, verifyBulbRestore} from './bulbState';
 import type {capture, CaptureStatus} from './screenCapture';
@@ -94,7 +94,7 @@ export async function runSync(
         }
       }(host, opened));
       const saved = readSettings(settings).settings;
-      session = new SyncSession({capturer, lights, bulbAreas: saved.bulbAreas, sync: optionsFor(saved)}, {
+      session = new SyncSession({capturer, lights, bulbAreas: activeBulbAreas(saved), sync: optionsFor(saved)}, {
         onState(state) {
           if (state === 'running' && !stopping) bridge.updateSync(runId, state, `Syncing ${target} · Waiting for first update…`, null);
         },

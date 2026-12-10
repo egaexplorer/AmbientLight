@@ -41,9 +41,9 @@ The APK targets SDK 36. On the standard API 37 emulator this uses the existing I
 
 ## Live sync
 
-In **Choose bulbs**, tap a selected address and use **Identify** to see which light changes. Pick a corner from the 2×2 diagram as you face the screen, or choose **Full screen**. Several bulbs can share one area. **Use _N_ WiZ bulbs** saves the assignments along with the selection. Back discards the draft.
+In **Choose bulbs**, select **Two halves** or **Four corners** under **Screen layout**. Tap a selected address and use **Identify** to locate the bulb. Pick its side or corner as you face the screen, or choose **Full screen**. Several bulbs can share one area. **Use _N_ WiZ bulbs** saves the selection and both layouts' assignments. Back discards the draft.
 
-Tap **Start sync** and choose what to share in Android’s screen-sharing dialog. Each bulb follows its assigned corner of the shared screen or app. Bulbs set to **Full screen** use all of the shared content. Choose **Share entire screen** to follow the screen as you switch between apps. If Android can’t read a selected bulb’s starting state, it shows the IP address and cancels startup before sending colors. The APK contains the JavaScript bundle.
+Tap **Start sync** and choose what to share in Android’s screen-sharing dialog. Each bulb follows its assigned area of the shared screen or app. Bulbs set to **Full screen** use all of the shared content. Choose **Share entire screen** to follow the screen as you switch between apps. If Android can’t read a selected bulb’s starting state, it shows the IP address and cancels startup before sending colors. The APK contains the JavaScript bundle.
 
 Reopen I'm bien light to see the running session. Tap **Stop sync**, use **Stop** in the ongoing notification, or end sharing with the Android sharing indicator. Turning the screen off also ends sync. The app sends each bulb its saved state and checks each reply. If restoration needs checking, Home lists the affected IPs, including after relaunch. Force-stopping the app can interrupt restoration. Allow notifications to see the app’s Stop action. [Android test plan](../../docs/ANDROID_TEST_PLAN.md#prepare-two-test-targets)
 

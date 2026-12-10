@@ -4,6 +4,7 @@ import {
   applyLook,
   applyPace,
   type BulbAreas,
+  type BulbLayoutSettings,
   type CalibrationOptions,
   type ColorMode,
   DEFAULT_CALIBRATION,
@@ -12,12 +13,14 @@ import {
   type FilmLook,
   type GamePace,
   isScreenArea,
+  layoutAreas,
   MAX_BRIGHTNESS_SETTING,
   MAX_FPS,
   migrateBrightnessSetting,
   MIN_BRIGHTNESS_SETTING,
   MIN_FPS,
   scaleBrightness,
+  SCREEN_LAYOUTS,
   selectedBulbAreas,
   type SyncOptions,
 } from "@ambientlight/core";
@@ -32,11 +35,9 @@ export const CONFIG_FILE_NAME = "ambientlight.config.json";
 export type CaptureBackend = "gdi" | "screenshot-desktop";
 export const CAPTURE_BACKENDS: readonly CaptureBackend[] = ["gdi", "screenshot-desktop"];
 
-export interface AppConfig {
+export interface AppConfig extends BulbLayoutSettings {
   /** Bulb IP addresses (assign them a DHCP reservation in your router). */
   bulbs: string[];
-  /** Windows app assignments by WiZ IP. An absent entry follows the full screen. */
-  bulbAreas?: BulbAreas;
   fps: number;
   capture: CaptureBackend;
   /** Display id from `ambientlight displays`; undefined = primary display. */
@@ -167,12 +168,19 @@ export function validateConfigFile(value: unknown, source: string): ConfigFile {
         }
         out.bulbs = raw.map((ip: string) => ip.trim());
         break;
-      case "bulbAreas":
-        if (!isRecord(raw) || !Object.values(raw).every(isScreenArea)) {
-          throw new UserError(`${source}: "bulbAreas" must map bulb IPs to screen areas`);
-        }
-        out.bulbAreas = raw as BulbAreas;
+      case "screenLayout":
+        out.screenLayout = checkChoice("screenLayout", raw, SCREEN_LAYOUTS, source);
         break;
+      case "bulbAreas":
+      case "bulbHalfAreas": {
+        const allowed = layoutAreas(key === "bulbAreas" ? "corners" : "halves");
+        if (!isRecord(raw) || !Object.values(raw).every((area) =>
+          area === "full" || (isScreenArea(area) && allowed.includes(area)))) {
+          throw new UserError(`${source}: "${key}" must map bulb IPs to areas in its layout`);
+        }
+        out[key] = raw as BulbAreas;
+        break;
+      }
       case "screen":
         if (raw !== null && typeof raw !== "string" && typeof raw !== "number") {
           throw new UserError(`${source}: "screen" must be a display id, or null for the primary display`);
@@ -257,6 +265,7 @@ export function applyConfigFile(file: ConfigFile | undefined): AppConfig {
     if (brightness !== undefined) config.brightness = brightnessScale === DESIGN_BRIGHTNESS ? brightness : migrateBrightnessSetting(brightness);
     if (rest.bulbs) config.bulbs = [...rest.bulbs];
     if (rest.bulbAreas) config.bulbAreas = selectedBulbAreas(rest.bulbAreas, config.bulbs);
+    if (rest.bulbHalfAreas) config.bulbHalfAreas = selectedBulbAreas(rest.bulbHalfAreas, config.bulbs, "halves");
     if (screen !== undefined) config.screen = screen ?? undefined;
     if (weatherArea !== undefined) config.weatherArea = weatherArea ?? undefined;
     if (calibration) Object.assign(config.calibration, calibration);
@@ -283,7 +292,10 @@ export function checkConfigLimits(config: AppConfig): AppConfig {
 export function toConfigFile(config: AppConfig): ConfigFile {
   const file: ConfigFile = { bulbs: [...config.bulbs] };
   const areas = selectedBulbAreas(config.bulbAreas, config.bulbs);
+  const halfAreas = selectedBulbAreas(config.bulbHalfAreas, config.bulbs, "halves");
   if (Object.keys(areas).length) file.bulbAreas = areas;
+  if (Object.keys(halfAreas).length) file.bulbHalfAreas = halfAreas;
+  if (config.screenLayout === "halves") file.screenLayout = "halves";
   const out = file as Record<string, unknown>;
   for (const key of Object.keys(DEFAULT_CONFIG) as Array<keyof AppConfig>) {
     if (key === "bulbs" || key === "calibration") continue;

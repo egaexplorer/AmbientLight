@@ -1,4 +1,4 @@
-import { AI_PROVIDERS, applyLook, applyPace, type BulbBrightness, type BulbPower, DEFAULT_CALIBRATION, DEFAULT_SYNC_OPTIONS, DESIGN_BRIGHTNESS, GAME_LOOKS, scaleBrightness, searchFilmAndSeries, type TitleInfo } from "@ambientlight/core";
+import { activeBulbAreas, AI_PROVIDERS, applyLook, applyPace, type BulbBrightness, type BulbPower, DEFAULT_CALIBRATION, DEFAULT_SYNC_OPTIONS, DESIGN_BRIGHTNESS, GAME_LOOKS, scaleBrightness, searchFilmAndSeries, selectedBulbAreas, type TitleInfo } from "@ambientlight/core";
 import type { AiKeyStatus, AmbientApi, AppState, FrameView, LookChoice, ShortcutsView, TitleKind } from "../../shared/api";
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS } from "../../shared/shortcuts";
 import { lookOf } from "./model/looks";
@@ -114,7 +114,12 @@ export function createMockApi(): AmbientApi {
       await wait(1400);
       return { ok: true };
     },
-    setBulbs: async (ips, areas = {}) => set({ bulbs: ips, bulbAreas: areas }),
+    setBulbs: async (ips, areas = state.bulbAreas, layout = state) => set({
+      bulbs: ips,
+      bulbAreas: selectedBulbAreas(areas, ips),
+      bulbHalfAreas: selectedBulbAreas(layout.bulbHalfAreas, ips, "halves"),
+      screenLayout: layout.screenLayout ?? "corners",
+    }),
     setBardi: async (setup) => {
       if (setup) return set({ bardiIp: setup.ip, bardiDeviceId: setup.deviceId });
       delete state.bardiIp;
@@ -177,10 +182,11 @@ export function createMockApi(): AmbientApi {
       timer = setInterval(() => {
         tick++;
         const [screen, hue, bulb] = palette[Math.floor(tick / 30) % palette.length]!;
-        const areas = new Set(state.bulbs.map((ip) => state.bulbAreas?.[ip] ?? "full"));
+        const assignments = activeBulbAreas(state);
+        const areas = new Set(state.bulbs.map((ip) => assignments?.[ip] ?? "full"));
         if (state.bardiIp) areas.add("full");
         const frame: FrameView = {
-          ...(areas.size > 1 ? { area: state.bulbAreas?.[state.bulbs[0]!] ?? "full" } : {}),
+          ...(areas.size > 1 ? { area: assignments?.[state.bulbs[0]!] ?? "full" } : {}),
           screen,
           hue,
           bulb,

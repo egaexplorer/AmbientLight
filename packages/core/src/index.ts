@@ -134,7 +134,21 @@ export {
 } from "./weather/rain.js";
 
 // Sync loop
-export { type BulbAreas, type ScreenArea, isScreenArea, SCREEN_AREA_LABELS, SCREEN_QUADRANTS, selectedBulbAreas } from "./sync/areas.js";
+export {
+  activeBulbAreas,
+  type BulbAreas,
+  type BulbLayoutSettings,
+  isScreenArea,
+  layoutAreas,
+  type ScreenArea,
+  type ScreenLayout,
+  SCREEN_AREA_LABELS,
+  SCREEN_HALVES,
+  SCREEN_LAYOUT_LABELS,
+  SCREEN_LAYOUTS,
+  SCREEN_QUADRANTS,
+  selectedBulbAreas,
+} from "./sync/areas.js";
 export type { ColorSink, ScreenCapturer, SessionLight } from "./sync/types.js";
 export {
   DEFAULT_SYNC_OPTIONS,

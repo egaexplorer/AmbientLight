@@ -1,11 +1,12 @@
-import { analyzeFrame, type ColorMode, frameChange } from "../color/average.js";
+import { type ColorMode, FrameColorTotals } from "../color/average.js";
 import { type CalibrationOptions, calibrate } from "../color/calibration.js";
 import { clamp } from "../color/convert.js";
 import { turnHue } from "../color/looks.js";
 import { colorDistance, EmaSmoother } from "../color/smoothing.js";
-import type { PixelFrame, Rgb, WizColor } from "../color/types.js";
+import type { Rgb, WizColor } from "../color/types.js";
 import { type Clock, clearTimer, setTimer, systemClock, type TimerHandle } from "../platform/timers.js";
-import { frameForArea, type ScreenArea } from "./areas.js";
+import { FrameAreaScanner } from "./area-scan.js";
+import type { ScreenArea } from "./areas.js";
 import type { ColorSink, ScreenCapturer } from "./types.js";
 
 /**
@@ -88,11 +89,11 @@ type AreaReport = Pick<FrameReport, "average" | "color" | "output" | "sent" | "c
 
 /** Processing and resend history for one area, shared by all bulbs assigned to it. */
 class AreaSync {
+  readonly totals = new FrameColorTotals();
   private readonly colorSmoother: EmaSmoother;
   private readonly brightnessSmoother: EmaSmoother;
   private white = false;
   private hue: number | undefined;
-  private previous: PixelFrame | undefined;
   private lastSent: WizColor | undefined;
   private lastSentAt = Number.NEGATIVE_INFINITY;
   private lastFrameAt = Number.NEGATIVE_INFINITY;
@@ -106,22 +107,14 @@ class AreaSync {
     this.brightnessSmoother = new EmaSmoother(options.smoothing);
   }
 
-  process(captured: PixelFrame, startedAt: number, now: number): AreaReport {
-    const frame = frameForArea(captured, this.area);
-    const { average, color, hue } = analyzeFrame(frame, {
-      step: this.options.sampleStep,
-      colorWeighting: this.options.colorWeighting,
-      colorMode: this.options.colorMode,
-      preferHue: this.hue,
-    });
-    const cut = this.isCut(frame, hue);
+  process(startedAt: number, now: number): AreaReport {
+    const { average, color, hue } = this.totals.colors(this.hue);
+    const cut = this.isCut(hue);
     if (cut) {
       this.colorSmoother.reset();
       this.brightnessSmoother.reset();
     }
     this.hue = hue;
-    // A full-frame capturer can reuse its buffer. Quadrants already own their packed bytes.
-    this.previous = frame === captured ? { ...frame, data: new Uint8Array(frame.data) } : frame;
     const dt = startedAt - this.lastFrameAt;
     this.lastFrameAt = startedAt;
     const smoothed = this.colorSmoother.next(color, dt);
@@ -142,9 +135,9 @@ class AreaSync {
     return { average, color, output, sent, cut };
   }
 
-  private isCut(frame: PixelFrame, hue: number | undefined): boolean {
-    const { sceneCut, sampleStep } = this.options;
-    if (sceneCut > 0 && this.previous !== undefined && frameChange(this.previous, frame, sampleStep) >= sceneCut) {
+  private isCut(hue: number | undefined): boolean {
+    const { sceneCut } = this.options;
+    if (sceneCut > 0 && this.totals.meanChange >= sceneCut) {
       return true;
     }
     if (hue === undefined || this.hue === undefined) return false;
@@ -157,7 +150,6 @@ class AreaSync {
     this.brightnessSmoother.reset();
     this.white = false;
     this.hue = undefined;
-    this.previous = undefined;
     this.lastSent = undefined;
     this.lastSentAt = Number.NEGATIVE_INFINITY;
   }
@@ -173,6 +165,7 @@ export class SyncEngine {
   readonly options: SyncOptions;
   private readonly capturer: ScreenCapturer;
   private readonly areas: readonly AreaSync[];
+  private readonly scanner: FrameAreaScanner;
   private readonly events: SyncEvents;
   private readonly clock: Clock;
   private isRunning = false;
@@ -201,6 +194,7 @@ export class SyncEngine {
     }
     if (!groups.size) groups.set("full", []);
     this.areas = [...groups].map(([area, sinks]) => new AreaSync(area, sinks, this.options));
+    this.scanner = new FrameAreaScanner(this.areas);
   }
 
   get running(): boolean {
@@ -216,7 +210,8 @@ export class SyncEngine {
     const startedAt = this.clock.now();
     const frame = await this.capturer.capture();
     const now = this.clock.now();
-    const reports = this.areas.map((area) => area.process(frame, startedAt, now));
+    this.scanner.scan(frame, this.options);
+    const reports = this.areas.map((area) => area.process(startedAt, now));
     const writes = this.areas.flatMap(({ sinks }, index) => {
       const { sent, output } = reports[index]!;
       return sent ? sinks.map(async (sink) => sink.setColor(output)) : [];
@@ -251,6 +246,7 @@ export class SyncEngine {
 
   /** Forget smoothing history and the last sent color (e.g. after switching displays). */
   reset(): void {
+    this.scanner.reset();
     for (const area of this.areas) area.reset();
   }
 

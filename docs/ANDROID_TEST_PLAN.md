@@ -112,6 +112,22 @@ For physical acceptance, record four WiZ addresses and each bulb’s starting st
 - The Android API 37 Pixel Tablet emulator found no bulbs by broadcast. All four passed **Test and add bulb** by IP. **Identify** changed the selected bulb and verified its restoration. The four assignments survived reinstall and restart. With the release APK sharing the entire screen, a separate full-screen app changed two corners in place. Both patterns matched at all four addresses. The service reported 9.90 FPS at 96 × 60 in the short run. Notification Stop ended capture and all four bulbs reported their own starting states.
 - `npm run check` passed 320 tests. Android type-checking, Gradle `:app:testDebugUnitTest`, and `:app:assembleRelease` passed. The local Android test APK SHA-256 is `D7CC172DAC0398677A05128C8CC692EC59449703888673B3881583A65F5C3F98`.
 
+### Two-half layout and scanner timings
+
+- The Windows picker passed Save, Cancel, restart, and switching between the two saved layouts with test addresses. The Windows controller and Android background task tests verified left/right routing and per-bulb restoration with simulated bulbs. Android also verified that changing the left half sends no new color to bulbs on the right.
+- The shared scanner tests compare direct sampling with packed regions using odd dimensions, RGB and BGRA, custom sampling steps, rotation, and a capture buffer that gets reused. A Windows Node.js benchmark used eight varied frames per size and checked that both scanners returned identical colors and scene differences. The median values below include area packing, color analysis, scene comparison, and history copies. They measure processing time before bulb I/O.
+
+| Active areas | Windows 64×36 | Android tablet size 96×60 | Android portrait size 96×213 |
+| --- | ---: | ---: | ---: |
+| Full screen | 45.1 → 42.1 µs | 116.4 → 105.7 µs | 409.4 → 385.6 µs |
+| Two halves | 51.5 → 44.3 µs | 125.7 → 112.9 µs | 407.3 → 401.0 µs |
+| Four corners | 54.1 → 44.7 µs | 122.1 → 108.1 µs | 406.7 → 388.8 µs |
+| Two halves and full screen | 100.6 → 51.8 µs | 236.6 → 156.0 µs | 815.0 → 461.6 µs |
+| Four corners and full screen | 97.5 → 52.3 µs | 233.2 → 140.3 µs | 816.3 → 462.9 µs |
+
+- `npm run check` passed 326 tests. Android type-checking, JVM tests, and release assembly passed. The local APK SHA-256 is `EA5627005FFEEFF0CFBCFB8C2AD7A489F0ADEF01164824135BD6D90DD19B7648`.
+- The Android picker device check was blocked at boot. The SDK is missing the Android 36 Google Play x86_64 tablet image required by the `Medium_Tablet` profile.
+
 ## Brightness while idle
 
 On Home, drag **Bulb brightness** through several positions while sync is idle. Verify that the bulb changes
