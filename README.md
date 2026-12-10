@@ -55,6 +55,9 @@ docs/             Architecture, WiZ protocol notes, roadmap, development guide, 
 
 ## Quick start (Windows PowerShell)
 
+If PowerShell blocks `npm.ps1` because script execution is disabled, use `npm.cmd` for the commands below.
+For example, run `npm.cmd run desktop` to start the desktop app from source. See [PowerShell setup](docs/DEVELOPMENT.md#powershell-blocks-npmps1).
+
 ```powershell
 cd C:\AI_Sandbox\Project\AmbientLight
 npm install
@@ -459,7 +462,7 @@ The Android [standalone test APK](apps/android/README.md) can read, briefly chan
 
 Android can also discover WiZ bulbs over Wi-Fi. See the [Android runbook](apps/android/README.md#automatic-discovery) for the emulator launch command.
 
-The standalone Android 1.6.5 test APK on Drive syncs selected WiZ bulbs at 10 FPS. The local 1.6.6 candidate also has **Bulb power** on Home. Adjust **Bulb brightness** before sync, or preview a film or game look and tune it while sharing another app. On Android, Windows, and the CLI, a sync brightness setting of 100% shows the look as designed. Stop restores each bulb’s state from before sync and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb list, applied look and tuning. [Android runbook](apps/android/README.md) · [Android test APK downloads](docs/PROJECT_GUIDE.md#project-files-on-google-drive)
+The standalone Android 1.6.6 test APK on Drive syncs selected WiZ bulbs at 10 FPS and offers **Bulb power** on Home. Adjust **Bulb brightness** before sync, or preview a film or game look and tune it while sharing another app. On Android, Windows, and the CLI, a sync brightness setting of 100% shows the look as designed. Stop restores each bulb’s state from before sync and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb list, applied look and tuning. [Android runbook](apps/android/README.md) · [Android test APK downloads](docs/PROJECT_GUIDE.md#project-files-on-google-drive)
 
 In the Android Look preview, **Illustrative room lighting** shows the same room relit for each preset, including the light reflected from the floor and walls. The photo responds subtly to changes in brightness and warmth. [Look preview](docs/ANDROID_UI_UX.md#phone-tablet-and-android-tv)
 

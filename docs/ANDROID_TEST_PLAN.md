@@ -138,6 +138,7 @@ waits, and checks that another power write is rejected during sync.
 
 The local 1.6.6 build 13 candidate passed all 315 repository tests, Android TypeScript, Gradle JVM tests, release
 assembly, and APK signature verification. Its SHA-256 is `b9cf30144d0b235ae4ba99d6ee23b9f0bb2b33c3f6dd1fcf947fa234dd96e9fa`.
+The uploaded Drive APK matches that checksum. [Test APK downloads](PROJECT_GUIDE.md#project-files-on-google-drive)
 The Windows Home render check covered one bulb, mixed WiZ and BARDI targets, and the active-sync message.
 Physical bulb and device acceptance for these controls is pending. [Local APK](../apps/android/android/app/build/outputs/apk/release/app-release.apk)
 

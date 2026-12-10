@@ -19,9 +19,9 @@ The project began with the November 21, 2026 specification in the [Google Drive 
 Use the `docs` subfolder of `Screen-Sync Ambilight` to find and save AmbientLight test builds and related
 documents. [Open the Drive folder](https://drive.google.com/drive/folders/1E_X1_BgglnN0eX0P6U3Xn6NFl_XIjNKB)
 
-The latest Android test APK shared on Drive is version 1.6.5 (build 12). The current source builds a local
-1.6.6 candidate (build 13) with the Android TV preview and **Bulb power** on Home. Use the Android test plan
-to identify the power-control candidate by its SHA-256. [TV plan](ANDROID_TV_PLAN.md) · [Power test record](ANDROID_TEST_PLAN.md#manual-bulb-power)
+The latest Android test APK on Drive is 1.6.6 (build 13). It includes the Android TV preview and **Bulb power**
+on Home. The Drive copy matches the SHA-256 in the power test record. [Download the Android 1.6.6 APK](https://drive.google.com/file/d/14k4FFxwxXy_Q1Hc9Zhp6jK2xOAT_PT-n/view?usp=drivesdk) ·
+[TV plan](ANDROID_TV_PLAN.md) · [Power test record](ANDROID_TEST_PLAN.md#manual-bulb-power)
 
 On 1.6.5, adjust WiZ bulbs on Home before starting
 sync. **Film & series** searches Wikipedia and TVmaze together and lets you choose if both find a match.
