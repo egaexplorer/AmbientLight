@@ -1,0 +1,18 @@
+export default {
+  "film:scifi": { icon: "planet", accent: "#72dfe5", caption: "Vivid cyan" },
+  "film:horror": { icon: "moon", accent: "#c3a7e6", caption: "Pale and dim" },
+  "film:action": { icon: "bolt", accent: "#ffae7c", caption: "Red-orange accents" },
+  "film:romance": { icon: "heart", accent: "#f1a4bc", caption: "Soft pink accents" },
+  "film:thriller": { icon: "eye", accent: "#aab6f7", caption: "Deep and dim" },
+  "film:animation": { icon: "star", accent: "#e4cb7c", caption: "Vivid colors" },
+  "film:comedy": { icon: "smile", accent: "#a9d992", caption: "Warm and bright" },
+  "film:drama": { icon: "film", accent: "#cac0ae", caption: "Soft and natural" },
+  "game:racing": { icon: "flag", accent: "#76d9df", caption: "Fast · Cyan accents" },
+  "game:cozy": { icon: "leaf", accent: "#b1de98", caption: "Calm · Warm whites" },
+  "game:shooter": { icon: "target", accent: "#ffa67f", caption: "Fast · Red-orange" },
+  "game:horror": { icon: "moon", accent: "#c3a7e6", caption: "Pale and dim" },
+  "game:platformer": { icon: "layers", accent: "#e2c67c", caption: "Vivid colors" },
+  "game:strategy": { icon: "compass", accent: "#a7b7f2", caption: "Calm · Natural colors" },
+  "game:adventure": { icon: "spark", accent: "#efab96", caption: "Strong colors" },
+  "none": { icon: "clear", accent: "#d3d0c4", caption: "Screen colors" },
+} as const;

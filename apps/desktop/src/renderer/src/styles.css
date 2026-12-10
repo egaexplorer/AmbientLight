@@ -2,18 +2,18 @@
 
 /* Dark, neutral gray: the window is captured while it is on screen (docs/UI_DESIGN.md). */
 @theme {
-  --color-bg: #111214;
+  --color-bg: #151719;
   --color-side: #0c0d0f;
-  --color-card: #17181b;
-  --color-line: #26282d;
+  --color-card: #27292c;
+  --color-line: #393c40;
   --color-field: #0f1012;
   --color-field-line: #34363c;
-  --color-control: #1e2024;
+  --color-control: #333639;
   --color-control-line: #3a3c42;
-  --color-ink: #e8e8ea;
-  --color-ink-strong: #f2f2f4;
+  --color-ink: #e8e5dc;
+  --color-ink-strong: #f4f3ee;
   --color-soft: #c9ccd3;
-  --color-muted: #9a9da5;
+  --color-muted: #bec0c0;
   --color-ok: #9fdcb4;
   --color-ok-line: #3d5a46;
   --color-warn: #f2c48d;
@@ -54,6 +54,78 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-soft);
+  outline: 2px solid #88cce5;
   outline-offset: 2px;
+}
+
+.desktop-home {
+  max-width: 82rem;
+  height: 100%;
+  margin: auto;
+  padding: 0 1.25rem 1.25rem;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-top: 8rem;
+}
+.desktop-home > header { min-height: 3.25rem; }
+.desktop-home > :where(section, details, p) { margin-bottom: .8rem; }
+
+.session-strip {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: .65rem 1.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-card);
+}
+.session-strip label { min-height: 2rem; }
+.look-workspace, .controls-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.look-browser, .look-preview { display: flex; flex-direction: column; align-items: stretch; gap: .65rem; }
+.look-preview { align-self: start; border-left: 1px solid var(--color-line); padding-left: 1.25rem; }
+.look-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: .45rem; }
+.look-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: .2rem;
+  padding: .5rem .7rem;
+  min-height: 3rem;
+  border: 1px solid var(--color-control-line);
+  border-radius: .6rem;
+  background: var(--color-control);
+  font-size: .875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.look-tile[aria-pressed="true"] { background: #263238; border-color: #8eafb8; }
+.look-tile:hover, .look-tile[data-preview] { border-color: var(--color-muted); }
+.look-preview button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-bg); }
+.room-figure { width: min(100%, 21rem); }
+.room-photo { position: relative; overflow: hidden; border-radius: .7rem; }
+.room-photo img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; }
+.room-photo span { position: absolute; inset: 0; pointer-events: none; }
+.preview-values { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; font-size: .8125rem; }
+.preview-values dt { color: var(--color-muted); }
+.preview-values dd { text-align: right; font-variant-numeric: tabular-nums; }
+.look-preview a { text-decoration: underline; }
+.desktop-home[inert] .session-strip { z-index: auto; }
+
+@media (max-width: 57rem) {
+  .look-workspace { grid-template-columns: 1fr; }
+  .look-preview { grid-column: 1 / -1; padding: 1rem; background: var(--color-field); border: 0; border-radius: .75rem; }
+}
+@media (max-width: 40rem) {
+  .controls-grid { grid-template-columns: 1fr; }
+  .session-strip { grid-template-columns: minmax(0, 1fr) auto; gap: .4rem .75rem; }
+  .session-strip > :last-child { grid-column: 2; grid-row: 1 / 3; }
 }

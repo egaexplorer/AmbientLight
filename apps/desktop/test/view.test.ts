@@ -84,7 +84,7 @@ describe("IPC input checks", () => {
   });
 
   it("accepts known looks and title kinds only", () => {
-    assert.deepEqual(checkLook({ set: "film", name: "horror", title: "X", extra: 1 }), { set: "film", name: "horror", title: "X" });
+    assert.deepEqual(checkLook({ set: "film", name: "horror", title: "X", extra: 1 }), { set: "film", name: "horror" });
     assert.deepEqual(checkLook({ set: "game", name: "shooter" }), { set: "game", name: "shooter" });
     // A tuning only comes from a lookup in the main process; a picked look is the plain genre look.
     const tuning = { brightness: 2, warmth: 2, vividness: 2, reason: "r", by: "AI" };

@@ -6,7 +6,22 @@ the process model and IPC are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 **Targets: Windows (PC) and Android only.** macOS, Linux and iOS are not designed for.
 
-## Wireframes
+## Current Windows Home
+
+Home keeps the applied look, session status and Start or Stop in a sticky strip. First launch offers **Find bulbs** there.
+Search and manual presets share a workspace. Preview opens alongside the preset grid at the default window size and
+inline at narrow widths. **Apply** commits the preview. **Esc** returns focus to its origin with the query intact.
+Global shortcuts still apply immediately while a candidate is open. Brightness and response always affect the applied look.
+
+Each preset card uses the same small icon and accent color as Android. The applied card also shows a checkmark.
+The desktop build bundles Android’s eight film photos, seven game photos and the original room for **Screen colors**.
+Film Horror and Game Horror use separate renders. The full 3:2 image and shared brightness and white-temperature overlays
+show the candidate at the saved sync setting. Idle bulb brightness has its own readback. While syncing, Home hides the
+room photo and shows a small last-sent swatch. **Live colors** expands to show the three swatches and capture statistics.
+
+The build check on December 10, 2026 matched all 16 bundled photos to the Android originals by SHA-256. Automated checks covered default and adjusted previews, the running view, stale title results, failed Apply, concurrent brightness changes and restoration with simulated bulbs.
+
+## Original wireframes
 
 Clickable wireframes of every screen (private Claude artifact, opened by its owner; comment on any element to ask for
 a change): <https://claude.ai/artifact/9de8MxMAdW5DoCv6J7tHWN>
@@ -22,7 +37,7 @@ a change): <https://claude.ai/artifact/9de8MxMAdW5DoCv6J7tHWN>
 | About | MVP | App options, data credits and privacy, references |
 | Tray menu | MVP | Status, Stop sync, Look, bulbs off, open, quit |
 
-The wireframe is the spec. Values in `[brackets]` are placeholders for data the bulb or the PC reports. Sample
+The original wireframes cover the planned screens. The current Home is described above. Values in `[brackets]` are placeholders for data the bulb or the PC reports. Sample
 numbers come from measurements in [ARCHITECTURE.md](ARCHITECTURE.md#latency-budget) (20.0 fps, 32 ms capture,
 14 % of frames sent).
 
@@ -30,7 +45,7 @@ numbers come from measurements in [ARCHITECTURE.md](ARCHITECTURE.md#latency-budg
 
 - **Dark, neutral gray, and the only color is the light itself.** The window is captured while it is on screen. In
   the default `dominant` color mode gray pixels never vote for the hue, so a gray UI doesn't change the bulb's color.
-  It still darkens the average, so "Hide window while syncing" is on by default.
+  It still darkens the average, so "Minimize while syncing" is on by default.
 - **One big Start/Stop control**, as in Hue Sync and the references (ambient-setup, MihirGupta07/wiz-sync,
   namanb-lab/wiz-sync; see [REFERENCE_NOTES.md](REFERENCE_NOTES.md#ui-study-2026-11-23)).
 - **Plain words first, numbers second.** Tuning labels say what a setting does ("Reaction speed", "Color base
@@ -42,22 +57,22 @@ numbers come from measurements in [ARCHITECTURE.md](ARCHITECTURE.md#latency-budg
 
 | Token | Value | Use |
 | --- | --- | --- |
-| Background | `#111214` | Window |
-| Sidebar | `#0c0d0f` | Navigation |
-| Card | `#17181b`, border `#26282d` | Sections |
+| Background | `#151719` | Window |
+| Keyboard focus | `#88cce5` | Focused control outline |
+| Card | `#27292c`, border `#393c40` | Sections |
 | Field | `#0f1012`, border `#34363c` | Inputs, inner panels |
-| Text | `#e8e8ea` | Body |
-| Muted text | `#9a9da5` | Labels, hints |
-| Primary button | `#e8e8ea` on `#111214` text | Start sync, Next |
-| Secondary button | `#1e2024`, border `#3a3c42` | Everything else |
+| Text | `#e8e5dc` | Body |
+| Muted text | `#bec0c0` | Labels, hints |
+| Primary button | `#e8e5dc` on `#151719` text | Start sync, Next |
+| Secondary button | `#333639`, border `#3a3c42` | Everything else |
 | Ready badge | border `#3d5a46`, text `#9fdcb4` | `checkBulb` verdict `ready` |
 | Problem badge | border `#6b4b25`, text `#f2c48d` | Other verdicts |
-| Font | Inter 400–700 | Everything; tabular numbers for live values |
+| Font | Segoe UI 400–700 | Everything; tabular numbers for live values |
 
-Radius 14 px for cards, 9–10 px for controls. The window opens at 1000×680 and can shrink to 860×580; the sidebar
-stays put and only the content scrolls.
+Radius 14 px for cards, 9–10 px for controls. The window opens at 1000×680 and can shrink to 860×580; the session
+strip stays visible as Home scrolls.
 
-### Built so far (2026-11-23)
+### Earlier desktop milestones (November–December 2026)
 
 The Home screen and the Find bulbs dialog (`apps/desktop/src/renderer`), as in the wireframe, with these differences:
 
@@ -115,8 +130,8 @@ What backs each control. "IPC" names the `window.ambient` call (see ARCHITECTURE
 | --- | --- | --- |
 | Home | Start/Stop sync | IPC `sync.start` / `sync.stop` → `SyncSession` (restores the bulbs on stop) |
 | Home | Live colors: screen average, hue source, bulb | `sync:frame` events (`FrameReport.average`, `.color`, `previewRgb(output)`), 10 per second |
-| Home | Status pill and stats | `sync:state`, fps and capture ms from `sync:frame` |
-| Home | Film & series / Game / Pick a look | IPC `searchFilmAndSeries` checks both cached sources before `findTitle` applies a recommendation. Game uses `findTitle` with Wikipedia. Preset chips use the shared film and game catalogs. |
+| Home | Session status and live statistics | `sync:state`, fps and capture ms from `sync:frame` |
+| Home | Choose a look | `findTitle` stages a genre result. `tuneTitle` optionally tunes the staged metadata. `applyTitle` commits the chosen version. Manual presets commit through `setLook`. |
 | Home | Bulb brightness while idle (10–100%) | `readBulbBrightness` reads the selected WiZ bulbs. `setBulbBrightness` adjusts them by UDP and shows confirmed levels and per-bulb problems. Start waits for the pending adjustment before taking its restoration snapshot. |
 | Home | Bulb power while idle | `readBulbPower` and `setBulbPower` control saved WiZ bulbs and the configured BARDI bulb together or individually. The group status and expanded bulb list show readback. Pending power and dimming finish before Start takes its snapshot. |
 | Home | Brightness setting during sync (10–150%, 100% = the look as designed) | `setBrightness` saves the setting and applies it through `syncOptionsFor`. Home reports `AppState.brightnessCap` as a separate bulb maximum for the confirmed setting. A BARDI-only setup shows this control while idle too. |

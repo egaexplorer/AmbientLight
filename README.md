@@ -136,14 +136,11 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
 - **Start sync** captures with the same GDI helper as the CLI. WiZ matched `npm run sync` at 20 FPS and the
   color from `npm run once` for the same picture. BARDI sends up to five updates per second on its own connection.
   **Stop sync**, closing the window or quitting all put the bulbs back the way they were.
-- In **Look**, search for a film or TV series from the **Film & series** tab. One search checks Wikipedia and TVmaze.
-  If both have an exact match, choose the title you meant. You can add a year in parentheses to narrow the search.
-  Choose from **Suggested titles** when available, or browse the presets. A single exact match or a selected title
-  applies its look, including during sync. **Game** has its own presets and Wikipedia search. With an AI key,
-  a found title's look is [tuned by AI](#ai-tuning-optional).
-  The box under the title says what changed and why, or why the AI wasn't used. Clicking the look's chip goes back
-  to the plain genre look.
-  Use **AI setup** below title search to save your API key before the demo.
+- On Windows Home, **Choose a look** lets you search by title or browse **Film & series**, **Game**, and **Screen colors**.
+  Film and series search checks Wikipedia and TVmaze together. Choose a matching title if both sources find one.
+  Each preset shows its Android icon and opens its matching room photograph in Preview. **Apply** changes the look, including during sync.
+  **Cancel** or **Esc** returns to the preset or search result. The checkmark always marks the applied look.
+  While syncing, Home hides the photographs and shows the last sent color. Expand **Live colors** for capture statistics.
 - While sync is idle, **Bulb brightness** on Home adjusts the selected WiZ bulbs that are on as you drag, from
   10% to 100%. **Mixed** means the bulbs report different levels. Start snapshots the adjusted level so Stop
   returns the bulbs to it.
@@ -333,9 +330,8 @@ Look:   animation look, tuned by AI (brightness up to 86%, white 5600 K, hue lea
 
 Get your own key from [Google AI Studio](https://aistudio.google.com/apikey) or [Groq](https://console.groq.com/keys).
 
-- **Windows app.** Open **Look → AI setup**, choose Gemini or Groq, enter the key, and select **Save key**. Search for
-  a title to tune its look. The key is encrypted for your Windows account and is available after restarting the app.
-  Use **AI setup** to replace or remove it. If both keys are saved, title search uses Gemini.
+- **Windows app.** Open **Choose a look → AI setup**, choose Gemini or Groq, enter the key, and select **Save key**. Open a title preview and select **Tune with AI**. Compare **Genre settings** and **AI tuned**, then apply your choice. The key is encrypted for your Windows account and is available after restarting the app.
+  Use **AI setup** to replace or remove it. If both keys are saved, tuning uses Gemini.
 - **Android.** From a title's **Preview**, open **Tune with AI**, choose a provider, and save the key. Select
   **Tune with Gemini** or **Tune with Groq** and compare the looks before applying one. [Android setup](apps/android/README.md#find-a-look-by-title)
 - **CLI.** Put `GEMINI_API_KEY=...` or `GROQ_API_KEY=...` in a git-ignored `.env` beside `ambientlight.config.json` and

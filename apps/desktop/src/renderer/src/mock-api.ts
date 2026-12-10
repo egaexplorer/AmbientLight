@@ -29,9 +29,13 @@ export function createMockApi(): AmbientApi {
     notRestored: [],
     brightness: DESIGN_BRIGHTNESS,
     brightnessCap: 100,
+    calibration: DEFAULT_CALIBRATION,
     responseSpeed: defaultResponse,
     effectiveResponseSpeed: defaultResponse,
   };
+  let previewId = 0;
+  let preview: LookChoice | undefined;
+  let tuned: LookChoice | undefined;
   const stateListeners = new Set<(s: AppState) => void>();
   const dimming = new Map<string, number>();
   const power = new Map<string, boolean>();
@@ -144,19 +148,28 @@ export function createMockApi(): AmbientApi {
       return { ...result, matches: result.matches.map(({ kind, info }) => ({ kind, title: info.title })) };
     },
     findTitle: async (kind, title) => {
+      const id = ++previewId;
       await wait(500);
       const look = titleLook(kind, title);
       if (!look) return { ok: false, code: "not-found", message: `No ${kind} called "${title}" found.`, similar: suggestions(kind, title) };
-      const { active } = aiStatus();
-      if (active && look.title === "Satan's Slaves") look.tuning = {
-        brightness: -1,
-        warmth: 0,
-        vividness: -1,
-        reason: "A family haunted in a remote house after the mother's death: darker and more muted.",
-        by: `${active.provider} (mock)`,
-      };
-      set({ look, brightnessCap: capFor(state.brightness, look) });
-      return { ok: true, look };
+      if (id === previewId) {
+        preview = look;
+        tuned = undefined;
+      }
+      return { ok: true, id, look };
+    },
+    tuneTitle: async (id) => {
+      if (id !== previewId || !preview) throw new Error("Choose the title again.");
+      const active = aiStatus().active;
+      if (!active) throw new Error("Add a provider key in AI setup to tune this title.");
+      tuned = { ...preview, tuning: { brightness: -1, warmth: 0, vividness: -1,
+        reason: "Dimmer lighting with softer colors.", by: active.provider + " (mock)" } };
+      return tuned;
+    },
+    applyTitle: async (id, useTuned) => {
+      const look = useTuned ? tuned : preview;
+      if (id !== previewId || !look) throw new Error("Choose the title again.");
+      return set({ look, brightnessCap: capFor(state.brightness, look) });
     },
     setLook: async (look) => set({ look, brightnessCap: capFor(state.brightness, look) }),
     setBrightness: async (brightness) => set({ brightness, brightnessCap: capFor(brightness, state.look) }),

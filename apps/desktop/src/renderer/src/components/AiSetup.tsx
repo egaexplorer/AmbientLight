@@ -52,7 +52,7 @@ export function AiSetup() {
         )}
       </summary>
       <p className="my-2 text-[13px] text-muted">
-        To tune a look, title search sends the title, genres, public summary and preset values to the active provider.
+        When you choose Tune with AI, the app sends the title, genres, public summary and preset values to the active provider.
       </p>
       <form className="flex flex-wrap items-end gap-2.5" onSubmit={(event) => {
         event.preventDefault();

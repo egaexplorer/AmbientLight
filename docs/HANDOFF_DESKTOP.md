@@ -5,7 +5,7 @@ status and dates, and the [development guide](DEVELOPMENT.md#the-desktop-app) to
 
 **Wireframes** of all 8 screens, clickable and commentable:
 <https://claude.ai/artifact/9de8MxMAdW5DoCv6J7tHWN> (private, opened by its owner). The screens are Home, Find bulbs,
-Bulbs, Tuning, Setup wizard, Diagnostics, About and the tray menu. The wireframe is the spec.
+Bulbs, Tuning, Setup wizard, Diagnostics, About and the tray menu. For the revised Home, follow the [current desktop design](UI_DESIGN.md#current-windows-home).
 
 ## Decisions already made (don't reopen without a reason)
 
@@ -44,7 +44,7 @@ Bulbs, Tuning, Setup wizard, Diagnostics, About and the tray menu. The wireframe
     `?view=overlay`). The defaults are in `src/shared/shortcuts.ts`.
 - `apps/desktop/src/preload/index.ts`: built as CommonJS (`index.cjs`), which a sandboxed preload needs.
 - `apps/desktop/src/renderer/src/`:
-  - `App.tsx` (fixed sidebar, scrolling content), `screens/Home.tsx`, `screens/FindBulbs.tsx`,
+  - `App.tsx` (scrolling Home), `screens/Home.tsx`, `screens/LookWorkspace.tsx`, `screens/FindBulbs.tsx`,
     `screens/Shortcuts.tsx`, `screens/Overlay.tsx` (the popup; `main.tsx` picks it for `?view=overlay`),
     `components/ui.tsx`
   - `model/` (DOM-free text and look-chip helpers), `mock-api.ts` (a fake backend for browser previews)
@@ -83,15 +83,14 @@ buttons call. See [Measuring the desktop app on the real bulb](DEVELOPMENT.md#me
 - Added later that day: the Brightness slider on Home (70 % = the look as designed). The user checked it on the real
   bulb, and it works.
 
-For an AI demo, save the Gemini key privately in **Look → AI setup** on the demo PC. Fully quit and reopen under the
-same Windows account. Search for **Grave of the Fireflies (1988)** and check the AI reason against the film's
+For an AI demo, save the Gemini key privately in **Choose a look → AI setup** on the demo PC. Fully quit and reopen under the
+same Windows account. Search for **Grave of the Fireflies (1988)** and choose **Tune with AI** to check the AI reason against the film's
 wartime story. Its genre look is Animation. At 100% brightness, compare the same frame from the opening station
-scene with the Animation chip and the title's AI-tuned look. Search for the title again to return to its cached
-tuning. [AI tuning setup](../README.md#ai-tuning-optional) · [Film synopsis](https://gkids.com/films/grave-of-the-fireflies/)
+scene with the Animation chip and the title's AI-tuned look. Reopen the title and choose **Tune with AI** to use its cached tuning. [AI tuning setup](../README.md#ai-tuning-optional) · [Film synopsis](https://gkids.com/films/grave-of-the-fireflies/)
 
 Still to do:
 
-1. The user clicks through once by hand: Find bulbs, Blink (watch it flash twice), type `Pengabdi Setan`, Find,
+1. The user clicks through once by hand: Find bulbs, Blink (watch it flash twice), type `Pengabdi Setan`, Search, Apply Horror,
    Start with a video playing, Stop, Start again, close with the window's ✕, then `npm run state`. Untick "Minimize
    while syncing" to film the UI.
 2. The user answers the firewall prompt Electron opened at its first start (`PickerHost.exe

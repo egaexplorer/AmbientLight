@@ -1,6 +1,6 @@
 // The contract between the main process and the renderer. Types only, plus the channel names: the renderer reaches the
 // main process through `window.ambient` (src/preload), never through Node.js.
-import type { BulbBrightness, BulbPower, FilmSeriesKind, FilmSeriesSuggestion, GameLookName, LookName, LookTuning, SessionState, TitleKind } from "@ambientlight/core";
+import type { CalibrationOptions, BulbBrightness, BulbPower, FilmSeriesKind, FilmSeriesSuggestion, GameLookName, LookName, LookTuning, SessionState, TitleKind } from "@ambientlight/core";
 import type { BulbAreas, BulbLayoutSettings, ScreenArea } from "@ambientlight/core";
 
 export type { TitleKind } from "@ambientlight/core";
@@ -54,6 +54,7 @@ export interface AppState extends BulbLayoutSettings {
   brightness: number;
   /** The bulb's top brightness in % that the setting gives with the current look, rounded. */
   brightnessCap: number;
+  calibration: CalibrationOptions;
   /** The saved response speed, in percent. */
   responseSpeed: number;
   /** The response speed after applying the current look, in percent. */
@@ -94,7 +95,7 @@ export interface DiscoverResult {
 export type TitleErrorCode = "no-title" | "offline" | "rate-limited" | "http" | "unreadable" | "refused" | "not-found" | "no-genre" | "error";
 
 export type TitleResult =
-  | { ok: true; look: LookChoice }
+  | { ok: true; id: number; look: LookChoice }
   | { ok: false; code: TitleErrorCode; message: string; similar: string[]; retryAfterS?: number };
 
 export interface FilmSeriesSearch {
@@ -161,6 +162,8 @@ export interface AmbientApi {
   setAiKey(provider: string, key: string | null): Promise<AiKeyStatus>;
   searchFilmAndSeries(title: string): Promise<FilmSeriesSearch>;
   findTitle(kind: TitleKind, title: string): Promise<TitleResult>;
+  tuneTitle(id: number): Promise<LookChoice>;
+  applyTitle(id: number, tuned: boolean): Promise<AppState>;
   setLook(look: LookChoice | null): Promise<AppState>;
   /** Saves the brightness setting (10–150) and applies it while syncing. */
   setBrightness(value: number): Promise<AppState>;
@@ -197,6 +200,8 @@ export const CHANNELS = {
   setAiKey: "ambient:set-ai-key",
   searchFilmAndSeries: "ambient:search-film-and-series",
   findTitle: "ambient:find-title",
+  tuneTitle: "ambient:tune-title",
+  applyTitle: "ambient:apply-title",
   setLook: "ambient:set-look",
   setBrightness: "ambient:set-brightness",
   setResponseSpeed: "ambient:set-response-speed",

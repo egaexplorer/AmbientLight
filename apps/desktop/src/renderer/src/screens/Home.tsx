@@ -1,29 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  type BulbBrightness, DESIGN_BRIGHTNESS, filmSeriesMiss, filmSeriesTitleLabel, MAX_BRIGHTNESS_SETTING,
+  type BulbBrightness, DESIGN_BRIGHTNESS, MAX_BRIGHTNESS_SETTING,
   MIN_BRIGHTNESS_SETTING, SCREEN_AREA_LABELS, summarizeBulbBrightness, WIZ_MAX_DIMMING, WIZ_MIN_DIMMING,
 } from "@ambientlight/core";
-import type { AppState, FrameView, LookChoice, TitleKind } from "../../../shared/api";
-import { api } from "../api";
-import { AiSetup } from "../components/AiSetup";
+import type { AppState, FrameView } from "../../../shared/api";
+import { api, isMock } from "../api";
+import { LookWorkspace } from "./LookWorkspace";
 import { BulbPowerControl } from "../components/BulbPowerControl";
-import { Button, Card, Swatch } from "../components/ui";
-import { brightnessPeakText, statsText, statusText, titleErrorText } from "../model/format";
-import { gameLookChips, lookChips, lookLabel, sameLook, tuningText } from "../model/looks";
-
-type LookMode = "film" | "game" | "pick";
-type TitleOption = { kind: TitleKind; title: string; query: string };
-
-const MODES: ReadonlyArray<readonly [LookMode, string]> = [
-  ["film", "Film & series"],
-  ["game", "Game"],
-  ["pick", "Pick a look"],
-];
-
-const TITLE_FIELD = {
-  film: { label: "Film or series title", placeholder: "e.g. Dune (1984) or Wednesday" },
-  game: { label: "Game title (Wikipedia)", placeholder: "e.g. DreadOut, or Doom (2016)" },
-};
+import { Button, Card, RangeControl, Swatch } from "../components/ui";
+import { brightnessPeakText, statsText, statusText } from "../model/format";
+import { lookLabel } from "../model/looks";
 
 const MINIMIZE_KEY = "ambientlight.minimizeWhileSyncing";
 
@@ -89,85 +75,76 @@ export function Home({
 
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="m-0 text-2xl font-bold">Home</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" onClick={onShortcuts} className="text-[13px]">
-            Keyboard shortcuts
-          </Button>
-          <span role="status" className="inline-flex items-center gap-2 rounded-full border border-[#2e3036] bg-control px-3 py-1.5 text-[13px] text-soft">
-            <span aria-hidden="true" className="size-2 rounded-full" style={{ background: running ? "#6fcf97" : "#6b6e76" }} />
-            {statusText(state, live)}
-          </span>
-        </div>
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="m-0 text-xl font-semibold">I'm bien light</h1>
+        <Button variant="ghost" onClick={onShortcuts}>Keyboard shortcuts</Button>
       </header>
 
-      <Card label="Sync" className="flex flex-wrap items-center gap-7">
-        <div className="flex flex-none flex-col items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => void toggleSync()}
-            disabled={pending || busy || !state}
-            className={`size-[136px] cursor-pointer rounded-full border-[6px] text-base font-bold disabled:cursor-default disabled:opacity-60 ${
-              running ? "bg-control text-ink-strong" : "bg-ink text-bg hover:bg-white"
-            }`}
-            style={{ borderColor: live?.bulb ?? "#2e3036" }}
-          >
-            {running ? "Stop sync" : sync === "starting" ? "Starting…" : sync === "stopping" ? "Stopping…" : "Start sync"}
-          </button>
-          <span className="text-[13px] text-muted">
-            Primary display to {bulbs.length} bulb{bulbs.length === 1 ? "" : "s"}
-          </span>
+      <section aria-label="Sync" className="session-strip">
+        <div className="min-w-0">
+          <p className="text-xs text-muted">Applied look</p>
+          <h2 className="truncate text-xl font-semibold" title={state?.look?.title}>
+            {state?.look?.title ?? (state?.look ? lookLabel(state.look) : "Screen colors")}
+          </h2>
+          {state?.look?.title && <span className="text-xs text-soft">{lookLabel(state.look)}{state.look.tuning && " · AI tuned"}</span>}
         </div>
-        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3.5">
-          <h2 className="m-0 text-[15px] font-semibold">Live colors</h2>
-          <div className="grid grid-cols-3 gap-3">
-            <Swatch color={live?.screen} label="Screen average" value={live?.screen ?? "—"} />
-            <Swatch color={live?.hue} label="Hue source (dominant)" value={live?.hue ?? "—"} />
-            <Swatch color={live?.bulb} label={live?.area ? `Bulb shows · ${SCREEN_AREA_LABELS[live.area]}` : "Bulb shows"}
-              value={live ? `${live.bulb} · ${live.bulbText}` : "Not syncing"} />
-          </div>
-          <p className="m-0 text-[13px] tabular-nums text-muted">{statsText(live)}</p>
-          {problem && (
-            <p role="alert" className="m-0 rounded-[10px] border border-warn-line bg-field px-3.5 py-2.5 text-[13px] text-warn">
-              {problem}
-            </p>
-          )}
-          {running && state && state.notRestored.length > 0 && (
-            <p className="m-0 text-xs text-muted">
-              Couldn't read {state.notRestored.join(", ")} at the start, so it won't be restored when you stop.
-            </p>
-          )}
-          <BrightnessControl key={directBrightness ? selection : "sync"} state={state}
-            direct={directBrightness} selection={selection} disabled={!state || pending || busy || (directBrightness && changingPower)} />
+        <div className="text-sm">
+          <p role="status" className="font-semibold">{sync === "idle" ? (bulbs.length ? "Ready" : "Choose bulbs") : statusText(state, null)}</p>
+          <p className="text-muted">Primary display · {bulbs.length} {bulbs.length === 1 ? "bulb" : "bulbs"}</p>
+          {running && <div className="flex items-center gap-2 text-xs text-muted">
+            <span aria-hidden="true" className="size-3 rounded-sm border border-control-line" style={{ background: live?.bulb }} />
+            Last sent color {live?.bulb ?? "—"}
+          </div>}
+        </div>
+        <div className="flex flex-col">
+          <Button variant="primary" onClick={bulbs.length ? () => void toggleSync() : onFindBulbs} disabled={pending || busy || !state}>
+            {running ? "Stop sync" : sync === "starting" ? "Starting…" : sync === "stopping" ? "Stopping…" : bulbs.length ? "Start sync" : "Find bulbs"}
+          </Button>
+          <label className="inline-flex min-h-11 items-center gap-2 text-[13px] text-soft">
+            <input type="checkbox" checked={minimize} onChange={(e) => setMinimize(e.target.checked)} className="size-[18px] accent-soft" />
+            Minimize while syncing
+          </label>
+        </div>
+      </section>
+      {problem && (
+        <p role="alert" className="m-0 rounded-[10px] border border-warn-line bg-field px-3.5 py-2.5 text-[13px] text-warn">
+          {problem}
+        </p>
+      )}
+      {running && state && state.notRestored.length > 0 && (
+        <p className="m-0 text-xs text-muted">
+          Couldn't read {state.notRestored.join(", ")} at the start, so it won't be restored when you stop.
+        </p>
+      )}
+
+      {running && <details className="rounded-xl bg-card px-5 py-2">
+        <summary className="cursor-pointer py-2 text-sm font-semibold">Live colors</summary>
+        <div className="grid grid-cols-3 gap-3">
+          <Swatch color={live?.screen} label="Screen average" value={live?.screen ?? "—"} />
+          <Swatch color={live?.hue} label="Hue source (dominant)" value={live?.hue ?? "—"} />
+          <Swatch color={live?.bulb} label={live?.area ? `Bulb shows · ${SCREEN_AREA_LABELS[live.area]}` : "Bulb shows"}
+            value={live ? `${live.bulb} · ${live.bulbText}` : "Not syncing"} />
+        </div>
+        <p className="m-0 text-[13px] tabular-nums text-muted">{statsText(live)}</p>
+      </details>}
+
+      {state && <LookWorkspace state={state} />}
+
+      <Card label="Bulbs and tuning" className="controls-grid">
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          <h2 className="text-lg font-semibold">Bulbs</h2>
+          <p className="text-sm text-muted">{bulbs.map(({ label }) => label).join(" · ") || "No bulbs selected"}</p>
+          {bulbs.length > 0 && <Button onClick={onFindBulbs} disabled={busy || changingPower}>Find bulbs</Button>}
           {bulbs.length > 0 && <BulbPowerControl key={`${selection}|${state?.bardiIp ?? ""}`} bulbs={bulbs}
             disabled={sync !== "idle" || pending} changing={changingPower} onChanging={setChangingPower} />}
+        </div>
+        <div className="grid min-w-0 content-start gap-2">
+          <BrightnessControl key={directBrightness ? selection : "sync"} state={state}
+            direct={directBrightness} selection={selection} disabled={!state || pending || busy || (directBrightness && changingPower)} />
           {state && <ResponseSpeedControl state={state} disabled={pending || busy} />}
         </div>
       </Card>
-
-      <LookCard state={state} />
-
-      <Card label="Bulbs" className="flex flex-wrap items-center gap-3.5 py-[18px]">
-        <h2 className="m-0 text-[15px] font-semibold">Bulbs</h2>
-        {bulbs.length ? (
-          bulbs.map(({ ip, label }) => (
-            <span key={ip} className="inline-flex items-center gap-2 rounded-full border border-[#2e3036] bg-control px-3 py-2 text-[13px] tabular-nums">
-              <span aria-hidden="true" className="size-3 rounded-full border border-control-line" style={{ background: live?.bulb ?? "#1e2024" }} />
-              {label}
-            </span>
-          ))
-        ) : (
-          <span className="text-[13px] text-muted">No bulb yet</span>
-        )}
-        <Button className="ml-auto" onClick={onFindBulbs} disabled={busy || changingPower}>
-          Find bulbs
-        </Button>
-        <label className="inline-flex min-h-11 items-center gap-2 text-[13px] text-soft">
-          <input type="checkbox" checked={minimize} onChange={(e) => setMinimize(e.target.checked)} className="size-[18px] accent-soft" />
-          Minimize while syncing
-        </label>
-      </Card>
+      {isMock && <p className="text-xs text-muted">Browser preview · simulated bulbs and colors</p>}
     </>
   );
 }
@@ -273,19 +250,10 @@ function BrightnessControl({ state, direct, selection, disabled }: {
         </label>
         <span className="text-[13px] tabular-nums text-ink-strong">{level}</span>
       </div>
-      <input
-        id="brightness"
-        type="range"
-        min={direct ? WIZ_MIN_DIMMING : MIN_BRIGHTNESS_SETTING}
-        max={direct ? WIZ_MAX_DIMMING : MAX_BRIGHTNESS_SETTING}
-        step={1}
-        value={value}
-        disabled={disabled || (direct && (reading || reported.value === undefined))}
-        onChange={(e) => change(Number(e.target.value))}
-        aria-describedby="brightness-hint"
-        aria-valuetext={level === "—" ? "Unavailable" : level}
-        className="h-11 w-full cursor-pointer accent-soft"
-      />
+      <RangeControl id="brightness" label={direct ? "bulb brightness" : "brightness setting"}
+        min={direct ? WIZ_MIN_DIMMING : MIN_BRIGHTNESS_SETTING} max={direct ? WIZ_MAX_DIMMING : MAX_BRIGHTNESS_SETTING}
+        value={value} text={level === "—" ? "Unavailable" : level} increment={5}
+        disabled={disabled || (direct && (reading || reported.value === undefined))} onChange={change} />
       <span id="brightness-hint" className="text-xs text-muted" aria-live={direct ? "polite" : undefined}>
         {detail}
       </span>
@@ -331,233 +299,10 @@ function ResponseSpeedControl({ state, disabled }: { state: AppState; disabled: 
         <label htmlFor="response-speed" className="text-[13px] font-semibold">Response speed</label>
         <span className="text-[13px] tabular-nums text-ink-strong">{value}%</span>
       </div>
-      <input id="response-speed" type="range" min={1} max={100} step={1} value={value} disabled={disabled}
-        onChange={(e) => { setError(null); setDraft(Number(e.target.value)); }}
-        aria-describedby="response-speed-hint" aria-valuetext={`${value}%`}
-        className="h-11 w-full cursor-pointer accent-soft" />
+      <RangeControl id="response-speed" label="response speed" min={1} max={100} increment={1} value={value}
+        text={value + "%"} disabled={disabled} onChange={next => { setError(null); setDraft(next); }} />
       <span id="response-speed-hint" className="text-xs text-muted">{detail}</span>
       {error && <p role="alert" className="m-0 text-[13px] text-warn">{error}</p>}
     </div>
-  );
-}
-
-function LookCard({ state }: { state: AppState | null }) {
-  // Opens on the tab whose chips show the look in use.
-  const [mode, setMode] = useState<LookMode>(() => (state?.look?.set === "game" ? "game" : "film"));
-  const [query, setQuery] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [feedback, setFeedback] = useState<string>();
-  const [options, setOptions] = useState<{ label: string; titles: TitleOption[] }>();
-  const [selection, setSelection] = useState<number>();
-  const titleInput = useRef<HTMLInputElement>(null);
-  const request = useRef(0);
-  const look = state?.look ?? null;
-
-  useEffect(() => () => { request.current++; }, []);
-
-  function clearFeedback() {
-    setFeedback(undefined);
-    setOptions(undefined);
-    setSelection(undefined);
-  }
-
-  async function find(title: string, kind?: TitleKind) {
-    if (mode === "pick" || searching) return;
-    const ticket = ++request.current;
-    titleInput.current?.focus();
-    setQuery(title);
-    setSearching(true);
-    if (kind) setFeedback(undefined);
-    else clearFeedback();
-    try {
-      let source = kind ?? (mode === "game" ? "game" : undefined);
-      if (!source) {
-        const { matches, suggestions, unavailable } = await api.searchFilmAndSeries(title);
-        if (ticket !== request.current) return;
-        if (matches.length > 1) {
-          setOptions({ label: "Choose a title", titles: matches.map((match) => ({ ...match, query: title })) });
-          return;
-        }
-        source = matches[0]?.kind;
-        if (!source) {
-          setFeedback(filmSeriesMiss(unavailable));
-          if (suggestions.length) setOptions({
-            label: "Suggested titles",
-            titles: suggestions.map((suggestion) => ({ ...suggestion, query: suggestion.title })),
-          });
-          return;
-        }
-      }
-      const result = await api.findTitle(source, title);
-      if (ticket !== request.current) return;
-      if (result.ok) clearFeedback();
-      else {
-        const similar = result.code === "not-found" ? [...new Set(result.similar.filter(Boolean))].slice(0, 4) : [];
-        setFeedback(titleErrorText(source, title, { ...result, similar }));
-        if (similar.length) {
-          setSelection(undefined);
-          setOptions({
-            label: "Suggested titles",
-            titles: similar.map((name) => ({ kind: source, title: name, query: name })),
-          });
-        }
-      }
-    } catch (error) {
-      if (ticket === request.current) setFeedback(error instanceof Error ? error.message : String(error));
-    } finally {
-      if (ticket === request.current) setSearching(false);
-    }
-  }
-
-  async function pick(choice: LookChoice | null) {
-    clearFeedback();
-    try {
-      await api.setLook(choice);
-    } catch (error) {
-      setFeedback(error instanceof Error ? error.message : String(error));
-    }
-  }
-
-  const chips = mode === "game" ? gameLookChips() : lookChips();
-  const selectedTitle = selection === undefined ? undefined : options?.titles[selection];
-
-  return (
-    <Card label="Look" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="m-0 text-[15px] font-semibold">Look</h2>
-        <span className="text-[13px] text-muted">The light still follows the screen. The genre decides how.</span>
-      </div>
-
-      <div role="group" aria-label="Choose how to set the look" className="inline-flex gap-1 self-start rounded-[10px] border border-line bg-field p-1">
-        {MODES.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={mode === id}
-            disabled={searching}
-            onClick={() => {
-              setMode(id);
-              clearFeedback();
-            }}
-            className={`cursor-pointer rounded-[7px] px-3.5 py-2 text-[13px] font-semibold disabled:cursor-default ${mode === id ? "bg-[#2a2c31] text-ink-strong" : "text-[#a7aab2] hover:text-ink"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {mode !== "pick" && (
-        <form onSubmit={(event) => {
-          event.preventDefault();
-          void find(query);
-        }} className="flex flex-wrap items-end gap-2.5">
-          <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1.5">
-            <label htmlFor="title-in" className="text-xs text-muted">
-              {TITLE_FIELD[mode].label}
-            </label>
-            <input
-              id="title-in"
-              ref={titleInput}
-              type="text"
-              value={query}
-              readOnly={searching}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                clearFeedback();
-              }}
-              placeholder={TITLE_FIELD[mode].placeholder}
-              maxLength={200}
-              className="h-11 rounded-[9px] border border-field-line bg-field px-3.5 text-sm text-ink placeholder:text-[#7d8089]"
-            />
-          </div>
-          <Button type="submit" disabled={searching || !query.trim()}>
-            {searching ? "Finding…" : "Find"}
-          </Button>
-        </form>
-      )}
-
-      {feedback && (
-        <p role="alert" className="m-0 text-[13px] text-warn">
-          {feedback}
-        </p>
-      )}
-
-      {options && (
-        <fieldset disabled={searching} className="m-0 min-w-0 border-0 p-0">
-          <legend className="mb-1.5 px-0 text-xs font-semibold text-muted">{options.label}</legend>
-          <div className="grid gap-2">
-            {options.titles.map((option, index) => (
-              <label key={`${option.kind}:${option.title}`} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[9px] border border-field-line bg-field px-3 py-2 text-sm text-ink hover:border-control-line has-checked:border-soft">
-                <input
-                  type="radio"
-                  name="title-suggestion"
-                  value={index}
-                  checked={selection === index}
-                  onChange={() => setSelection(index)}
-                  className="size-[18px] shrink-0 accent-soft"
-                />
-                <span className="min-w-0 wrap-anywhere">{option.kind === "game" ? option.title : filmSeriesTitleLabel({ kind: option.kind, title: option.title })}</span>
-              </label>
-            ))}
-          </div>
-          <Button className="mt-2.5" disabled={!selectedTitle || searching} onClick={() => {
-            if (selectedTitle) void find(selectedTitle.query, selectedTitle.kind);
-          }}>Apply</Button>
-        </fieldset>
-      )}
-
-      {mode !== "pick" && <AiSetup />}
-
-      {look?.title && (
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 rounded-[10px] border border-line bg-field px-4 py-3.5 text-[13px]">
-          <span className="text-sm font-bold">{look.title}</span>
-          {look.genres && <span className="text-soft">{look.genres}</span>}
-          {look.source && (
-            <span className="text-muted">
-              Source:{" "}
-              {look.url ? (
-                <a href={look.url} target="_blank" rel="noreferrer" className="text-soft hover:text-white">
-                  {look.source}
-                </a>
-              ) : (
-                look.source
-              )}
-            </span>
-          )}
-          <span className="font-semibold">
-            Look: {lookLabel(look)}
-            {look.tuning ? ", tuned by AI" : ""}
-          </span>
-          {look.tuning && (
-            <p className="m-0 basis-full text-soft">
-              <span className="font-semibold text-ink">{tuningText(look.tuning)}</span> · “{look.tuning.reason}”{" "}
-              <span className="text-muted">({look.tuning.by})</span>
-            </p>
-          )}
-          {look.aiError && <p className="m-0 basis-full text-muted">AI not used, so the genre look stays: {look.aiError}</p>}
-        </div>
-      )}
-
-      <div className="grid grid-cols-3 gap-2.5">
-        {chips.map((chip) => {
-          const selected = sameLook(look, chip.look);
-          return (
-            <button
-              key={chip.label}
-              type="button"
-              aria-pressed={selected}
-              disabled={searching}
-              onClick={() => void pick(chip.look)}
-              className={`flex min-h-14 cursor-pointer flex-col gap-0.5 rounded-[10px] border-2 px-3 py-2.5 text-left disabled:cursor-default ${
-                selected ? "border-ink bg-[#22242a]" : "border-[#2e3036] bg-[#141518] hover:border-control-line"
-              }`}
-            >
-              <span className="text-sm font-semibold">{chip.label}</span>
-              <span className="text-xs text-muted">{chip.detail}</span>
-            </button>
-          );
-        })}
-      </div>
-    </Card>
   );
 }

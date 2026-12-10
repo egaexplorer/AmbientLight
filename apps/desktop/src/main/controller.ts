@@ -58,7 +58,7 @@ export interface Platform {
   createCapturer(config: AppConfig): ScreenCapturer;
   broadcastAddresses(): string[];
   lookupTitle(kind: FilmSeriesKind, title: string): Promise<TitleInfo>;
-  lookForTitle(kind: TitleKind, title: string, info?: TitleInfo): Promise<ChosenLook & { info: TitleInfo }>;
+  lookForTitle(kind: TitleKind, title: string, info?: TitleInfo, tune?: boolean): Promise<ChosenLook & { info: TitleInfo }>;
   now(): number;
   /** How long discovery listens, in ms. */
   discoverMs?: number;
@@ -84,6 +84,9 @@ export class AppController {
   private config: AppConfig;
   private look: LookChoice | null = null;
   private filmSeriesSearch?: { title: string; matches: FilmSeriesMatch[] };
+  private syncChange: Promise<unknown> = Promise.resolve();
+  private previewId = 0;
+  private titlePreview?: { id: number; kind: TitleKind; info: TitleInfo; genre: LookChoice; tuned?: LookChoice };
   private session: SyncSession | undefined;
   private capturer: ScreenCapturer | undefined;
   private socket: UdpSocket | undefined;
@@ -122,6 +125,7 @@ export class AppController {
       error: this.error,
       notRestored: [...this.notRestored],
       brightness: this.config.brightness,
+      calibration: { ...this.config.calibration },
       brightnessCap: Math.round(options.calibration?.maxDimming ?? this.config.calibration.maxDimming),
       responseSpeed: Math.round(this.config.smoothing * 100),
       effectiveResponseSpeed: Math.round((options.smoothing ?? this.config.smoothing) * 100),
@@ -240,6 +244,7 @@ export class AppController {
   }
 
   async findTitle(kind: TitleKind, title: string): Promise<TitleResult> {
+    const id = ++this.previewId;
     try {
       const search = this.filmSeriesSearch;
       const info = search?.title === title ? search.matches.find((match) => match.kind === kind)?.info : undefined;
@@ -249,13 +254,11 @@ export class AppController {
         genres: chosen.info.genres,
         source: chosen.info.source,
         url: chosen.info.url,
-        ...(chosen.tuning ? { tuning: chosen.tuning } : {}),
-        ...(chosen.aiError !== undefined ? { aiError: chosen.aiError } : {}),
       };
       const look: LookChoice =
         chosen.set === "game" ? { set: "game", name: chosen.name, ...found } : { set: "film", name: chosen.name, ...found };
-      await this.setLook(look);
-      return { ok: true, look };
+      if (id === this.previewId) this.titlePreview = { id, kind, info: chosen.info, genre: look };
+      return { ok: true, id, look };
     } catch (error) {
       if (error instanceof TitleError) {
         return {
@@ -270,28 +273,62 @@ export class AppController {
     }
   }
 
+  private previewFor(id: number) {
+    if (!this.titlePreview || this.titlePreview.id !== id || this.previewId !== id) {
+      throw new UserError("Choose the title again to preview it.");
+    }
+    return this.titlePreview;
+  }
+
+  async tuneTitle(id: number): Promise<LookChoice> {
+    const preview = this.previewFor(id);
+    const chosen = await this.platform.lookForTitle(preview.kind, preview.info.title, preview.info, true);
+    if (!chosen.tuning) throw new UserError(chosen.aiError ?? "Add a provider key in AI setup to tune this title.");
+    preview.tuned = { ...preview.genre, tuning: chosen.tuning };
+    return preview.tuned;
+  }
+
+  async applyTitle(id: number, tuned: boolean): Promise<AppState> {
+    const preview = this.previewFor(id);
+    if (typeof tuned !== "boolean" || (tuned && !preview.tuned)) throw new UserError("Choose an available title version.");
+    return this.setLook(tuned && preview.tuned ? preview.tuned : preview.genre);
+  }
+
+  // A shortcut and a slider can arrive together. Compute each change against the last successful Apply.
+  private changeSync(change: () => Promise<AppState>): Promise<AppState> {
+    const next = this.syncChange.then(change);
+    this.syncChange = next.catch(() => undefined);
+    return next;
+  }
+
   /** Sets the film or game look; while syncing it applies at once. */
   async setLook(look: LookChoice | null): Promise<AppState> {
-    this.look = look;
-    if (this.session) await this.session.update({ sync: this.syncOptions() });
-    return this.publish();
+    return this.changeSync(async () => {
+      if (this.session) await this.session.update({ sync: this.syncOptions(look) });
+      this.look = look;
+      return this.publish();
+    });
   }
 
   /** Saves the brightness setting; while syncing it applies at once. */
   async setBrightness(value: number): Promise<AppState> {
-    this.config = this.platform.saveConfig({ ...this.config, brightness: value });
-    if (this.session) await this.session.update({ sync: this.syncOptions() });
-    return this.publish();
+    return this.changeSync(async () => {
+      this.config = this.platform.saveConfig({ ...this.config, brightness: value });
+      if (this.session) await this.session.update({ sync: this.syncOptions() });
+      return this.publish();
+    });
   }
 
   async setResponseSpeed(value: number): Promise<AppState> {
-    const smoothing = value / 100;
-    if (smoothing === this.config.smoothing) return this.getState();
-    const previous = this.syncOptions().smoothing;
-    this.config = this.platform.saveConfig({ ...this.config, smoothing });
-    const sync = this.syncOptions();
-    if (this.session && previous !== sync.smoothing) await this.session.update({ sync });
-    return this.publish();
+    return this.changeSync(async () => {
+      const smoothing = value / 100;
+      if (smoothing === this.config.smoothing) return this.getState();
+      const previous = this.syncOptions().smoothing;
+      this.config = this.platform.saveConfig({ ...this.config, smoothing });
+      const sync = this.syncOptions();
+      if (this.session && previous !== sync.smoothing) await this.session.update({ sync });
+      return this.publish();
+    });
   }
 
   readBulbBrightness() {
@@ -462,8 +499,7 @@ export class AppController {
     return new TuyaLight(client, this.config.calibration.paleWhite, (error) => this.reportError(error));
   }
 
-  private syncOptions() {
-    const look = this.look;
+  private syncOptions(look = this.look) {
     if (!look) return syncOptionsFor(this.config);
     const base = look.set === "game" ? GAME_LOOKS[look.name] : FILM_LOOKS[look.name];
     return syncOptionsFor(this.config, look.tuning ? tuneLook(base, look.tuning) : base);

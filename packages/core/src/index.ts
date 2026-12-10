@@ -1,4 +1,5 @@
 // Color pipeline
+export { roomOverlays } from "./color/room-preview.js";
 export type { Hsv, PixelFrame, Rgb, WizColor } from "./color/types.js";
 export { clamp, clamp01, hsvToRgb, linearToSrgb, rgbToHsv, srgbToLinear } from "./color/convert.js";
 export {

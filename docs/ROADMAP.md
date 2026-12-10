@@ -165,7 +165,7 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
 - [ ] `desktopCapturer` spike: a hidden-window capturer and a benchmark against GDI (capture ms, FPS, CPU, memory,
       color difference on the same screens), run on the user's PC. Switch only if it wins
 
-- [ ] Adapt the existing Windows screens to the Android Home, picker, search, and Preview/Apply flow. Preserve immediate global look shortcuts. [Cross-platform UI plan](UI_REUSE_PLAN.md)
+- [x] Bring Android’s look selection and preview principles to Windows Home. Search and preview sit together, use the same room artwork, and leave sync alone until Apply. Global shortcuts apply immediately. [Cross-platform UI plan](UI_REUSE_PLAN.md)
       - [x] Add the 1–100% Response speed slider to Windows Home. It saves the manual setting, applies it during sync,
             and shows the effective speed when the applied game look adjusts it. [Desktop UI design](UI_DESIGN.md#screen-spec)
 
@@ -220,13 +220,12 @@ The Android TV preview runs in parallel with phone acceptance. See the [Android 
 - [ ] Verify direct brightness input and readback on a physical Android phone and carry the control into the
       planned Android TV release. [Android test plan](ANDROID_TEST_PLAN.md)
 - [x] **Let Windows users choose a similar title.** After a film, series, or game lookup misses, the Look card
-      shows available suggestions directly below search. Choose a title and select **Apply** to look it up in the same
-      category. The current look stays active until a match succeeds. Verified keyboard selection, titles that
+      shows available suggestions directly below search. Choose a title to preview it in the same
+      category and select **Apply** to use it. Verified keyboard selection, titles that
       differ by year, empty suggestions, and lookup errors with mock results.
-      [Desktop UI design](UI_DESIGN.md#built-so-far-2026-11-23)
+      [Desktop UI design](UI_DESIGN.md#current-windows-home)
 - [x] **One Film & series search on Windows and Android.** Search Wikipedia and TVmaze together and let the user
-      choose when both find an exact match. Android previews the result and Windows applies it through the existing
-      Look card. [Windows design](UI_DESIGN.md) · [Android title search](ANDROID_UI_UX.md#title-search-and-ai-tuning)
+      choose when both find an exact match. Both platforms preview the result before Apply. Windows keeps Preview on Home. [Windows design](UI_DESIGN.md) · [Android title search](ANDROID_UI_UX.md#title-search-and-ai-tuning)
 
 ## Later ideas
 

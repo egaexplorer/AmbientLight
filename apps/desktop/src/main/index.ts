@@ -89,9 +89,9 @@ function createPlatform(file: string, keys: ReturnType<typeof aiKeys>): Platform
     },
     broadcastAddresses: () => broadcastAddresses(),
     lookupTitle: (kind, title) => findTitle(kind, title),
-    lookForTitle: (kind, title, info) => info
-      ? lookForTitleInfo(kind, info, undefined, keys.tuner())
-      : lookForTitle(kind, title, fetch, undefined, keys.tuner()),
+    lookForTitle: (kind, title, info, tune) => info
+      ? lookForTitleInfo(kind, info, undefined, tune ? keys.tuner() : undefined)
+      : lookForTitle(kind, title),
     now: () => performance.now(),
   };
 }
@@ -165,6 +165,8 @@ function registerIpc(controller: AppController, shortcuts: GlobalShortcuts, keys
   handle(CHANNELS.setAiKey, keys.save, true);
   handle(CHANNELS.searchFilmAndSeries, (title: unknown) => controller.searchFilmAndSeries(checkTitle(title)));
   handle(CHANNELS.findTitle, (kind: unknown, title: unknown) => controller.findTitle(checkTitleKind(kind), checkTitle(title)));
+  handle(CHANNELS.tuneTitle, (id: number) => controller.tuneTitle(id), true);
+  handle(CHANNELS.applyTitle, (id: number, tuned: boolean) => controller.applyTitle(id, tuned));
   handle(CHANNELS.setLook, (look: unknown) => controller.setLook(checkLook(look)));
   handle(CHANNELS.setBrightness, (value: unknown) => controller.setBrightness(checkBrightness(value)));
   handle(CHANNELS.setResponseSpeed, (value: unknown) => controller.setResponseSpeed(checkResponseSpeed(value)));

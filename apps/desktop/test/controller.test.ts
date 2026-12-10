@@ -48,7 +48,7 @@ function setup(config: Partial<AppConfig> = { bulbs: [BULB], smoothing: 1 }) {
     },
     broadcastAddresses: () => ["192.168.1.255"],
     lookupTitle: async () => { throw new TitleError("not-found", "No match"); },
-    lookForTitle: async (kind, title) => {
+    lookForTitle: async (kind, title, _info, tune) => {
       const source = { source: "Wikipedia (CC BY-SA 4.0)", url: "https://en.wikipedia.org/" };
       if (kind === "film" && title === "Pengabdi Setan") {
         const info = { title: "Satan's Slaves", genres: "2017 Indonesian supernatural horror", ...source };
@@ -57,11 +57,11 @@ function setup(config: Partial<AppConfig> = { bulbs: [BULB], smoothing: 1 }) {
       if (kind === "film" && title === "Agak Laen") {
         const info = { title: "Agak Laen", genres: "2024 Indonesian horror comedy", ...source };
         const tuning = { brightness: -1, warmth: 1, vividness: 0, reason: "Scares first.", by: "Fake AI" } as const;
-        return { set: "film", name: "comedy", look: tuneLook(FILM_LOOKS.comedy, tuning), info, tuning };
+        return { set: "film", name: "comedy", look: tuneLook(FILM_LOOKS.comedy, tuning), info, ...(tune ? { tuning } : {}) };
       }
       if (kind === "film" && title === "Sintel") {
         const info = { title: "Sintel", genres: "2010 animated fantasy short", ...source };
-        return { set: "film", name: "animation", look: FILM_LOOKS.animation, info, aiError: "Gemini HTTP 429: quota" };
+        return { set: "film", name: "animation", look: FILM_LOOKS.animation, info, ...(tune ? { aiError: "Gemini HTTP 429: quota" } : {}) };
       }
       if (kind === "film" && title === "Dune Part Two") {
         const info = { title, genres: "2024 science fiction", ...source };
@@ -268,12 +268,14 @@ describe("AppController", () => {
     assert.deepEqual(await controller.readBulbPower(), [{ host: BULB, state: false }]);
   });
 
-  it("applies a found look at once while syncing", async () => {
+  it("stages a title during sync and applies it only on confirmation", async () => {
     const { controller, frames } = setup();
     await controller.startSync();
     const result = await controller.findTitle("film", "Pengabdi Setan");
     assert.ok(result.ok);
     assert.equal(result.look.name, "horror");
+    assert.equal(controller.getState().look, null);
+    await controller.applyTitle(result.id, false);
     assert.equal(controller.getState().look?.title, "Satan's Slaves");
     const seen = frames.length;
     await until(() => frames.length > seen && frames.at(-1)!.bulbText.includes("dim 45 %"));
@@ -307,11 +309,54 @@ describe("AppController", () => {
       const selected = await controller.findTitle("series", "Signal");
       assert.ok(selected.ok);
       assert.equal(selected.look.source, "TVmaze");
+      assert.equal(controller.getState().look?.name, "comedy");
+      await controller.applyTitle(selected.id, false);
       assert.equal(controller.getState().look?.name, "horror");
       await until(() => frames.at(-1)?.bulbText.includes("dim 45 %") === true);
     } finally {
       await controller.stopSync();
     }
+  });
+
+  it("retains the applied look on failure and serializes a retry with live brightness", async (t) => {
+    const { controller } = setup();
+    const preview = await controller.findTitle("film", "Pengabdi Setan");
+    assert.ok(preview.ok);
+    await controller.setLook({ set: "film", name: "scifi" }); // A shortcut while previewing Horror.
+    await controller.startSync();
+    try {
+      const session = (controller as unknown as { session: SyncSession }).session;
+      const fail = t.mock.method(session, "update", async () => { throw new Error("Update failed"); });
+      await assert.rejects(controller.applyTitle(preview.id, false), /Update failed/);
+      assert.equal(controller.getState().look?.name, "scifi");
+      fail.mock.restore();
+      await Promise.all([controller.applyTitle(preview.id, false), controller.setBrightness(150)]);
+      assert.equal(controller.getState().look?.name, "horror");
+      assert.equal(session.syncOptions.calibration?.maxDimming, 67.5);
+      assert.equal(controller.getState().brightnessCap, 68);
+    } finally {
+      await controller.stopSync();
+    }
+  });
+
+  it("rejects a late title result after a newer preview is staged", async () => {
+    const { controller, platform } = setup();
+    const lookup = platform.lookForTitle;
+    const delayed = new EventEmitter();
+    const release = once(delayed, "ready");
+    platform.lookForTitle = async (...args) => {
+      if (args[1] === "Pengabdi Setan") await release;
+      return lookup(...args);
+    };
+    const old = controller.findTitle("film", "Pengabdi Setan");
+    const current = await controller.findTitle("game", "Valorant");
+    delayed.emit("ready");
+    const late = await old;
+    assert.ok(late.ok && current.ok);
+    await assert.rejects(controller.applyTitle(late.id, false));
+    assert.equal(controller.getState().look, null);
+    await controller.applyTitle(current.id, false);
+    assert.equal(controller.getState().look?.title, current.look.title);
   });
 
   it("saves brightness and applies a 150% setting while syncing", async () => {
@@ -396,6 +441,7 @@ describe("AppController", () => {
 
       const result = await controller.findTitle("game", "Valorant");
       assert.ok(result.ok);
+      await controller.applyTitle(result.id, false);
       assert.deepEqual([result.look.set, result.look.name], ["game", "shooter"]);
       assert.equal(running().smoothing, FAST_SMOOTHING);
       assert.equal(running().sceneCut, 25);
@@ -432,7 +478,11 @@ describe("AppController", () => {
     const { controller } = setup();
     const result = await controller.findTitle("film", "Agak Laen");
     assert.ok(result.ok);
-    assert.equal(result.look.tuning?.reason, "Scares first.");
+    assert.equal(result.look.tuning, undefined);
+    await assert.rejects(controller.applyTitle(result.id, true));
+    assert.equal((await controller.tuneTitle(result.id)).tuning?.reason, "Scares first.");
+    assert.equal(controller.getState().look, null);
+    await controller.applyTitle(result.id, true);
     // Comedy reaches 100 %, so "dimmer" lowers the cap to 86 %.
     assert.equal(controller.getState().brightnessCap, 86);
     await controller.setLook({ set: "film", name: "comedy" });
@@ -440,7 +490,9 @@ describe("AppController", () => {
 
     const failed = await controller.findTitle("film", "Sintel");
     assert.ok(failed.ok);
-    assert.equal(failed.look.aiError, "Gemini HTTP 429: quota");
+    await assert.rejects(controller.applyTitle(result.id, false));
+    await assert.rejects(controller.tuneTitle(failed.id), /quota/);
+    await controller.applyTitle(failed.id, false);
     assert.equal(failed.look.tuning, undefined);
   });
 
@@ -458,6 +510,7 @@ describe("AppController", () => {
       assert.ok(!result.ok);
       const matched = await controller.findTitle("film", result.similar[0]!);
       assert.ok(matched.ok);
+      await controller.applyTitle(matched.id, false);
       assert.equal(controller.getState().look?.title, "Dune Part Two");
       await until(() => frames.at(-1)?.bulbText.includes("dim 85 %") === true);
     } finally {

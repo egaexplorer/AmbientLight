@@ -7,7 +7,6 @@ import type { BardiSetup, LookChoice, TitleKind } from "../shared/api";
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 const MAX_TITLE = 200;
-const MAX_TEXT = 500;
 
 export function checkIp(value: unknown): string {
   if (typeof value !== "string" || !IPV4.test(value.trim())) {
@@ -56,12 +55,6 @@ export function checkTitle(value: unknown): string {
   return value.slice(0, MAX_TITLE);
 }
 
-function optionalText(value: unknown, name: string): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== "string") throw new UserError(`"${name}" must be text`);
-  return value.slice(0, MAX_TEXT);
-}
-
 export function checkBrightness(value: unknown): number {
   const [min, max] = RANGES.brightness;
   return brightnessInRange(value, min, max);
@@ -85,10 +78,6 @@ function brightnessInRange(value: unknown, min: number, max: number): number {
   return value;
 }
 
-/**
- * A look picked in the renderer. Only the name and the title details are kept: an AI tuning (`tuning`, `aiError`)
- * only comes from a title lookup in the main process, so a picked chip is always the plain genre look.
- */
 export function checkLook(value: unknown): LookChoice | null {
   if (value === null) return null;
   if (typeof value !== "object" || Array.isArray(value)) throw new UserError("Expected a look");
@@ -96,11 +85,5 @@ export function checkLook(value: unknown): LookChoice | null {
   if (raw.set !== "film" && raw.set !== "game") throw new UserError('Expected a look "set" of "film" or "game"');
   const names: readonly unknown[] = raw.set === "game" ? GAME_LOOK_NAMES : LOOK_NAMES;
   if (!names.includes(raw.name)) throw new UserError(`Unknown ${raw.set} look ${String(raw.name)}`);
-  const look: LookChoice =
-    raw.set === "game" ? { set: "game", name: raw.name as GameLookName } : { set: "film", name: raw.name as LookName };
-  for (const key of ["title", "genres", "source", "url"] as const) {
-    const text = optionalText(raw[key], key);
-    if (text !== undefined) look[key] = text;
-  }
-  return look;
+  return raw.set === "game" ? { set: "game", name: raw.name as GameLookName } : { set: "film", name: raw.name as LookName };
 }

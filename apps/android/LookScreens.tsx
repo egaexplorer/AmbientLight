@@ -1,3 +1,4 @@
+import appearance from './art/look-rooms/appearance';
 import type {ReactNode} from 'react';
 import {Image, ImageBackground, Platform, StyleSheet, useWindowDimensions, View, type ImageSourcePropType} from 'react-native';
 import {DESIGN_BRIGHTNESS, hsvToRgb, type Rgb} from '@ambientlight/core';
@@ -6,25 +7,25 @@ import {roomOverlays, sampleColor} from './lookPreview';
 import {defaults, optionsFor, type Group, type LookId, type Settings} from './settings';
 
 type Tile = {name: string; icon: SymbolName; accent: string; caption: string; photo: ImageSourcePropType};
-const tile = (name: string, icon: SymbolName, accent: string, caption: string, photo: ImageSourcePropType): Tile =>
-  ({name, icon, accent, caption, photo});
+const tile = (name: string, style: Pick<Tile, 'icon' | 'accent' | 'caption'>, photo: ImageSourcePropType): Tile =>
+  ({name, ...style, photo});
 const catalog = {
-  'film:scifi': tile('Sci-fi', 'planet', '#72dfe5', 'Vivid cyan', require('./art/look-rooms/film-scifi.jpg')),
-  'film:horror': tile('Horror', 'moon', '#c3a7e6', 'Pale and dim', require('./art/look-rooms/film-horror.jpg')),
-  'film:action': tile('Action', 'bolt', '#ffae7c', 'Red-orange accents', require('./art/look-rooms/film-action.jpg')),
-  'film:romance': tile('Romance', 'heart', '#f1a4bc', 'Soft pink accents', require('./art/look-rooms/film-romance.jpg')),
-  'film:thriller': tile('Thriller', 'eye', '#aab6f7', 'Deep and dim', require('./art/look-rooms/film-thriller.jpg')),
-  'film:animation': tile('Animation', 'star', '#e4cb7c', 'Vivid colors', require('./art/look-rooms/film-animation.jpg')),
-  'film:comedy': tile('Comedy', 'smile', '#a9d992', 'Warm and bright', require('./art/look-rooms/film-comedy.jpg')),
-  'film:drama': tile('Drama', 'film', '#cac0ae', 'Soft and natural', require('./art/look-rooms/film-drama.jpg')),
-  'game:racing': tile('Racing & sports', 'flag', '#76d9df', 'Fast · Cyan accents', require('./art/look-rooms/game-racing.jpg')),
-  'game:cozy': tile('Cozy', 'leaf', '#b1de98', 'Calm · Warm whites', require('./art/look-rooms/game-cozy.jpg')),
-  'game:shooter': tile('Shooter & fighting', 'target', '#ffa67f', 'Fast · Red-orange', require('./art/look-rooms/game-shooter.jpg')),
-  'game:horror': tile('Horror', 'moon', '#c3a7e6', 'Pale and dim', require('./art/look-rooms/game-horror.jpg')),
-  'game:platformer': tile('Platformer', 'layers', '#e2c67c', 'Vivid colors', require('./art/look-rooms/game-platformer.jpg')),
-  'game:strategy': tile('Strategy & sim', 'compass', '#a7b7f2', 'Calm · Natural colors', require('./art/look-rooms/game-strategy.jpg')),
-  'game:adventure': tile('Adventure & RPG', 'spark', '#efab96', 'Strong colors', require('./art/look-rooms/game-adventure.jpg')),
-  none: tile('No look', 'clear', '#d3d0c4', 'Screen colors', room),
+  'film:scifi': tile('Sci-fi', appearance['film:scifi'], require('./art/look-rooms/film-scifi.jpg')),
+  'film:horror': tile('Horror', appearance['film:horror'], require('./art/look-rooms/film-horror.jpg')),
+  'film:action': tile('Action', appearance['film:action'], require('./art/look-rooms/film-action.jpg')),
+  'film:romance': tile('Romance', appearance['film:romance'], require('./art/look-rooms/film-romance.jpg')),
+  'film:thriller': tile('Thriller', appearance['film:thriller'], require('./art/look-rooms/film-thriller.jpg')),
+  'film:animation': tile('Animation', appearance['film:animation'], require('./art/look-rooms/film-animation.jpg')),
+  'film:comedy': tile('Comedy', appearance['film:comedy'], require('./art/look-rooms/film-comedy.jpg')),
+  'film:drama': tile('Drama', appearance['film:drama'], require('./art/look-rooms/film-drama.jpg')),
+  'game:racing': tile('Racing & sports', appearance['game:racing'], require('./art/look-rooms/game-racing.jpg')),
+  'game:cozy': tile('Cozy', appearance['game:cozy'], require('./art/look-rooms/game-cozy.jpg')),
+  'game:shooter': tile('Shooter & fighting', appearance['game:shooter'], require('./art/look-rooms/game-shooter.jpg')),
+  'game:horror': tile('Horror', appearance['game:horror'], require('./art/look-rooms/game-horror.jpg')),
+  'game:platformer': tile('Platformer', appearance['game:platformer'], require('./art/look-rooms/game-platformer.jpg')),
+  'game:strategy': tile('Strategy & sim', appearance['game:strategy'], require('./art/look-rooms/game-strategy.jpg')),
+  'game:adventure': tile('Adventure & RPG', appearance['game:adventure'], require('./art/look-rooms/game-adventure.jpg')),
+  none: tile('No look', appearance['none'], room),
 } satisfies Record<LookId, Tile>;
 export const lookName = (id: LookId) => catalog[id].name;
 export const groupName = (id: LookId) => id === 'none' ? 'Screen colors' : id.startsWith('game:') ? 'Game' : 'Film & series';

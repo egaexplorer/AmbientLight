@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { DEFAULT_CALIBRATION } from "@ambientlight/core";
 import { UserError } from "@ambientlight/node";
 import type { AppState, LookChoice, Toast } from "../src/shared/api.js";
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS } from "../src/shared/shortcuts.js";
@@ -28,6 +29,7 @@ function fakeApp(state: Partial<AppState> = {}) {
     error: null,
     notRestored: [],
     brightness: 100,
+    calibration: DEFAULT_CALIBRATION,
     brightnessCap: 100,
     responseSpeed: 70,
     effectiveResponseSpeed: 70,

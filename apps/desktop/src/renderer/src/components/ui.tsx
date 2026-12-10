@@ -22,6 +22,21 @@ export function Button({
   );
 }
 
+export function RangeControl({ id, label, value, text, min, max, increment, disabled, onChange }: {
+  id: string; label: string; value: number; text: string; min: number; max: number;
+  increment: number; disabled: boolean; onChange(value: number): void;
+}) {
+  return <div className="flex items-center gap-2">
+    <Button className="w-11 shrink-0" aria-label={"Decrease " + label} disabled={disabled || value <= min}
+      onClick={() => onChange(Math.max(min, value - increment))}>−</Button>
+    <input id={id} type="range" min={min} max={max} step={1} value={value} disabled={disabled}
+      aria-describedby={id + "-hint"} aria-valuetext={text} onChange={event => onChange(Number(event.target.value))}
+      className="h-11 min-w-0 flex-1 cursor-pointer accent-soft" />
+    <Button className="w-11 shrink-0" aria-label={"Increase " + label} disabled={disabled || value >= max}
+      onClick={() => onChange(Math.min(max, value + increment))}>+</Button>
+  </div>;
+}
+
 export function Card({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
   return (
     <section aria-label={label} className={`rounded-[14px] border border-line bg-card p-6 ${className}`}>
@@ -33,7 +48,7 @@ export function Card({ label, children, className = "" }: { label: string; child
 export function Swatch({ color, label, value }: { color: string | undefined; label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <div aria-hidden="true" className="h-[72px] rounded-[10px] border border-[#2e3036]" style={{ background: color ?? "#1e2024" }} />
+      <div aria-hidden="true" className="size-5 rounded-md border border-[#2e3036]" style={{ background: color ?? "#1e2024" }} />
       <span className="text-xs text-muted">{label}</span>
       <span className="truncate text-sm font-semibold tabular-nums">{value}</span>
     </div>
