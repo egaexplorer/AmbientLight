@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
-import {AccessibilityInfo, BackHandler, ScrollView, StatusBar, useWindowDimensions, View} from 'react-native';
+import {AccessibilityInfo, BackHandler, Platform, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View} from 'react-native';
 import {IdleBulbBrightness, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING} from '@ambientlight/core';
 import {BulbBrightnessControl} from './BulbBrightnessControl';
 import {useCaptureControls} from './CaptureControls';
@@ -43,7 +43,9 @@ export default function App() {
   const [reduceMotion, setReduceMotion] = useState(false);
   const [bulbBrightness] = useState(() => new IdleBulbBrightness(openSocket));
   const {width, height, fontScale} = useWindowDimensions();
-  const wide = width > height && width / Math.max(fontScale, 1) >= 720;
+  const tv = Platform.isTV;
+  const tvWidth = (width - 96) / Math.max(fontScale, 1);
+  const wide = width > height && (tv ? tvWidth >= 540 : width / Math.max(fontScale, 1) >= 720);
   const controls = useCaptureControls(settings.hosts, () => bulbBrightness.finish());
   const {status, pending, active, notice} = controls;
   const running = status.phase === 'running';
@@ -95,7 +97,7 @@ export default function App() {
     if (page === 'preview' && match) {setReturnFocus('result'); setPage('search');}
     else if (page === 'search') {setReturnFocus('search'); setPage('looks');}
     else if (page === 'preview') {setReturnFocus(candidate); setPage('looks');}
-    else if (page === 'diagnostics' && !active && !pending) open('bulb');
+    else if (page === 'diagnostics' && !active && !pending) {setReturnFocus('diagnostics'); setPage('bulb');}
     else home(page);
     return true;
   }
@@ -119,16 +121,18 @@ export default function App() {
     const hasBulbs = hosts.length > 0;
     title = !ready ? 'Opening controls…' : hasBulbs ? 'Sync controls' : 'Choose WiZ bulbs';
     const showHome = ready && hasBulbs;
+    const focusPrimary = tv && ready && (!returnFocus || (returnFocus === 'bulb' && (!hasBulbs || active || pending)));
     const startLabel = status.phase === 'stopping' ? 'Stopping sync…' : active || pending ? 'Stop sync'
       : status.detail ? 'Start again' : 'Start sync';
     const command = active && !status.hosts.length && !pending
-      ? <Action primary title="Stop screen capture" icon="stop" onPress={controls.stop}/>
+      ? <Action primary title="Stop screen capture" icon="stop" restoreFocus={focusPrimary} onPress={controls.stop}/>
       : hasBulbs
-      ? <Action primary icon={active || pending ? 'stop' : 'play'} title={startLabel} disabled={!ready || (!active && saving) || status.phase === 'stopping'}
+      ? <Action primary icon={active || pending ? 'stop' : 'play'} title={startLabel} restoreFocus={focusPrimary}
+          disabled={!ready || (!active && saving) || status.phase === 'stopping'}
           onPress={() => active || pending ? controls.stop() : void controls.start(true)}/>
-      : <Action primary title="Choose bulbs" icon="bulb" disabled={!ready} onPress={() => open('bulb')}/>;
+      : <Action primary title="Choose bulbs" icon="bulb" disabled={!ready} restoreFocus={focusPrimary} onPress={() => open('bulb')}/>;
     const action = <View style={ui.stack}>
-      {hasBulbs && !active && !pending && <Text style={ui.note}>Android will ask which screen or app to share.</Text>}{command}</View>;
+      {hasBulbs && !active && !pending && <Text style={ui.note}>{tv ? 'Choose the entire screen to follow other apps.' : 'Android will ask which screen or app to share.'}</Text>}{command}</View>;
     const look = <Tap label={'Choose sync look, ' + (settings.titleMatch?.info.title ?? lookName(settings.look))} onPress={picker} restoreFocus={returnFocus === 'looks'}
       style={{overflow: 'hidden',borderRadius: 20}}><Scene look={settings.look} activeTitle={settings.titleMatch?.info.title} hero quiet={active} wide={wide}/></Tap>;
     const tuning = <View style={ui.stack}>
@@ -152,21 +156,28 @@ export default function App() {
         <View style={{width: 16,height: 16,borderRadius: 8,backgroundColor: reduceMotion ? colors.muted : status.lastColor || colors.surface}}/>
         <Text style={ui.note}>{reduceMotion ? 'Screen sync is running' : status.lastColor ? 'Last sent color' : 'Waiting for first color…'}</Text></View>}
     </View>;
-    content = <>{showHome ? wide ? <View style={{flexDirection: 'row',gap: 18}}>
-      <View style={{flex: 1.12}}>{look}</View><View style={[ui.stack,{flex: 1, justifyContent: 'space-between'}]}>{tuning}{action}</View></View>
-      : <>{look}{tuning}</> : ready && <Text style={ui.text}>Connect your phone and color WiZ bulbs to the same Wi-Fi network.</Text>}
+    const feedback = <>
       {!active && !!status.detail && <View style={ui.card}>
         {status.restoration === 'unconfirmed' && <Text style={[ui.label,{color: colors.warn}]}>Check bulb restoration</Text>}
         <Text accessibilityLiveRegion="polite" style={ui.text}>{status.detail}</Text></View>}
       {!!notice && <Text accessibilityLiveRegion="polite" style={ui.note}>{notice}</Text>}
     </>;
-    if (!wide || !showHome) footer = action;
+    const showFeedbackFirst = tv && (!!notice || status.restoration === 'unconfirmed');
+    content = <>{showFeedbackFirst && feedback}{showHome ? wide ? <View style={{flexDirection: 'row',gap: 18}}>
+      <View style={{flex: 1.12}}>{look}</View><View style={[ui.stack,{flex: 1, justifyContent: 'space-between'}]}>{tuning}{!tv && action}</View></View>
+      : <>{look}{tuning}</> : ready && <Text style={ui.text}>{tv
+        ? 'Connect your TV and color WiZ bulbs to the same local network.'
+        : 'Connect your phone and color WiZ bulbs to the same Wi-Fi network.'}</Text>}
+      {!showFeedbackFirst && feedback}
+    </>;
+    if (tv || !wide || !showHome) footer = action;
   } else if (page === 'looks') {
     title = 'Choose a look';
-    content = <><Tap label="Find by title" restoreFocus={returnFocus === 'search'} style={[ui.card, ui.row]}
+    content = <><Tap label="Find by title" restoreFocus={returnFocus === 'search' || (tv && !returnFocus)} style={[ui.card, ui.row]}
       onPress={() => {setSearch({mode: group, query: ''}); open('search');}}>
       <Icon name="compass"/><Text style={ui.label}>Find by title</Text></Tap><Picker group={group} onGroup={setGroup} selected={settings.look} open={preview}
-      columns={wide ? 4 : width / fontScale < 270 ? 1 : 2} focus={returnFocus as LookId}/></>;
+      columns={tv ? (tvWidth >= 760 ? 4 : tvWidth >= 560 ? 3 : 2) : wide ? 4 : width / fontScale < 270 ? 1 : 2}
+      focus={returnFocus as LookId}/></>;
   } else if (page === 'search') {
     title = 'Find by title';
     content = <View style={wide ? {width: '66%', maxWidth: 900} : undefined}><TitleSearch state={search} change={setSearch} restore={returnFocus === 'result'} manual={back}
@@ -178,31 +189,37 @@ export default function App() {
     }}/>;
     content = <Preview settings={{...settings, titleMatch: match}} id={candidate} wide={wide} titleDetails={details}/>;
     footer = <Action primary icon="check" title={candidate === 'none' ? 'Apply No look' : 'Apply ' + lookName(candidate)}
-      disabled={!canTune || saving} onPress={() => {void save({look: candidate, titleMatch: match}).then(() => home('looks')).catch(() => {});}}/>;
+      disabled={!canTune || saving} restoreFocus={tv && !match} onPress={() => {void save({look: candidate, titleMatch: match}).then(() => home('looks')).catch(() => {});}}/>;
   } else if (page === 'speed') {
     title = 'Response speed';
     content = <><Text style={ui.text}>Choose how quickly the bulbs follow changes on screen.</Text>
       <Stepper title="Response speed" icon="speed" min={1} step={1} value={settings.response} quiet={active} disabled={!canTune}
         detail={`Gentle to fast · With ${lookName(settings.look)}: ${effective}%`} onChange={response => commit({response})}/></>;
-    footer = <Action primary title="Done" icon="check" onPress={() => home('speed')}/>;
+    footer = <Action primary title="Done" icon="check" restoreFocus={tv} onPress={() => home('speed')}/>;
   } else if (page === 'bulb') {
     title = 'Choose bulbs';
-    content = <ChooseBulbs hosts={settings.hosts} onBusy={setBusy} diagnostics={() => open('diagnostics')}
+    content = <ChooseBulbs hosts={settings.hosts} onBusy={setBusy} restoreDiagnostics={returnFocus === 'diagnostics'} diagnostics={() => open('diagnostics')}
       onUse={async hosts => {await save({hosts}); home('bulb');}}/>;
   } else {
     title = 'Capture diagnostics';
     content = <><Text style={ui.text}>{notice || status.detail || 'Screen capture is idle.'}</Text>
-      <Action title={active || pending ? 'Stop screen capture' : 'Start screen capture'}
+      <Action title={active || pending ? 'Stop screen capture' : 'Start screen capture'} restoreFocus={tv}
         onPress={() => active || pending ? controls.stop() : void controls.start(false)}/></>;
   }
-  return <View style={ui.root}><StatusBar barStyle="light-content"/>
-    <View style={ui.header}>{page !== 'home' ? <Tap label="Back" disabled={busy} onPress={back} style={ui.round}><Icon name="back"/></Tap>
+  return <View style={[ui.root, tv && tvStyle.root]}><StatusBar barStyle="light-content"/>
+    <View style={[ui.header, tv && tvStyle.edge]}>{page !== 'home' ? <Tap label="Back" disabled={busy} onPress={back} style={ui.round}><Icon name="back"/></Tap>
       : <Icon name="sun" tint="#e2cdaa"/>}<Text style={[ui.label,{flex: 1}]}>{header}</Text>
       {page === 'home' && <Text accessibilityLiveRegion="polite" style={[ui.note,{color: colors.text,backgroundColor: '#323a34',padding: 7,borderRadius: 12}]}>{stateTitle}</Text>}</View>
-    <ScrollView key={page} style={{flex: 1}} contentContainerStyle={ui.body} keyboardShouldPersistTaps="handled">
+    <ScrollView key={page} style={{flex: 1}} contentContainerStyle={[ui.body, tv && tvStyle.edge]} keyboardShouldPersistTaps="handled"
+      removeClippedSubviews={tv ? false : undefined}>
       <Text accessibilityRole="header" style={ui.title}>{title}</Text>{content}
       {!!error && <Text accessibilityLiveRegion="polite" style={[ui.note,{color: colors.warn}]}>{error}</Text>}
-      {!ready && !!error && <Action title="Retry" onPress={() => void load()}/>}
-    </ScrollView>{!!footer && <View style={[ui.footer,wide && {width: '46%',alignSelf: 'flex-end'}]}>{footer}</View>}
+      {!ready && !!error && <Action title="Retry" restoreFocus={tv} onPress={() => void load()}/>}
+    </ScrollView>{!!footer && <View style={[ui.footer, tv && tvStyle.edge, wide && {width: '46%',alignSelf: 'flex-end'}]}>{footer}</View>}
   </View>;
 }
+
+const tvStyle = StyleSheet.create({
+  root: {paddingHorizontal: 48, paddingVertical: 27},
+  edge: {paddingHorizontal: 0},
+});

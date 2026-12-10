@@ -1,6 +1,7 @@
 package com.ambientlight
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
@@ -55,8 +56,15 @@ class CaptureModule(private val context: ReactApplicationContext) : ReactContext
             }
             pending = Start(ArrayList(hosts?.toArrayList()?.filterIsInstance<String>().orEmpty()), promise)
             try {
-                val manager = activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                val manager = activity.getSystemService(MediaProjectionManager::class.java)
+                    ?: throw ActivityNotFoundException()
                 activity.startActivityForResult(manager.createScreenCaptureIntent(), 7124)
+            } catch (_: ActivityNotFoundException) {
+                pending = null
+                promise.reject("CONSENT", "Android screen sharing is unavailable on this device.")
+            } catch (_: SecurityException) {
+                pending = null
+                promise.reject("CONSENT", "Android denied access to screen sharing. Check your device settings and try again.")
             } catch (e: Exception) {
                 pending = null
                 promise.reject("CONSENT", e)

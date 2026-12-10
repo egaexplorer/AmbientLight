@@ -1,16 +1,25 @@
 package com.ambientlight
 
+import android.app.UiModeManager
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
+import android.widget.EditText
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
-import android.os.Bundle
-import android.graphics.Color
-import android.view.View
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import com.facebook.react.views.view.ReactViewGroup
 
 class MainActivity : ReactActivity() {
+  private val isTv by lazy {
+    getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -23,6 +32,23 @@ class MainActivity : ReactActivity() {
       insets
     }
     ViewCompat.requestApplyInsets(content)
+  }
+
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    if (isTv && event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
+      val focused = currentFocus
+      if (focused is EditText && focused.isEnabled) {
+        if (event.action == KeyEvent.ACTION_UP) {
+          WindowCompat.getInsetsController(window, focused).show(WindowInsetsCompat.Type.ime())
+        }
+        return true
+      }
+      if (focused is ReactViewGroup && focused.isClickable) {
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) focused.performClick()
+        return true
+      }
+    }
+    return super.dispatchKeyEvent(event)
   }
 
   /**

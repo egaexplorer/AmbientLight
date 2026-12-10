@@ -29,6 +29,10 @@ The Android commands build the core before Metro or Gradle uses it. Run `npm.cmd
 
 Build the core, then run `apps/android/android/gradlew.bat -p apps/android/android :app:assembleRelease` from the worktree root. Install `apps/android/android/app/build/outputs/apk/release/app-release.apk`. This local test build uses the template debug key and bundles JavaScript for launch with the PC disconnected.
 
+### Android TV preview
+
+Sideload the same APK and open **I’m bien light** from the TV launcher. Use the D-pad to move focus and Select to activate an action or open the keyboard. Connect the TV and your color WiZ bulbs to the same local network. To sync while switching apps, select **Share entire screen** in Android’s sharing prompt. Return to the app tile and choose **Stop sync** to restore the original bulb state. The availability of captured frames depends on the TV firmware and playback source. [TV plan](../../docs/ANDROID_TV_PLAN.md)
+
 ## Automatic discovery
 
 Open **Choose bulbs** on first use, or the **WiZ bulbs** card on Home. Tap **Find bulbs** and select a result, or enter its IPv4 address. **Test and add bulb** briefly changes that light and verifies restoration before adding it to the selection. Repeat for each bulb, then tap **Use _N_ WiZ bulbs** to save. You can remove individual bulbs and save the updated list. Android accepts up to 16 distinct WiZ addresses. If discovery comes back empty, retry or use manual entry. To reach the host LAN behind emulator NAT, launch with its current broadcast address, for example `adb -s emulator-5554 shell am start -S -W -n com.ambientlight/.MainActivity --es lanBroadcast 192.168.31.255`. Physical phones use their own network interfaces.

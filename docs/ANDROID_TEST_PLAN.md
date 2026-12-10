@@ -2,6 +2,27 @@
 
 Use this runbook alongside the [seven development milestones](ANDROID_DEVELOPMENT_PLAN.md). The emulator build check passed. On November 29 the user installed the standalone APK on a physical phone and confirmed the red swatch matched the emulator. The handset was a POCO F5 running Android 15 (API 35). Direct-IP bulb control passed from the emulator. The Windows baseline passed 253 tests on November 28, 2026. Record each Android result with the Git revision, date, phone model, OS/API, target SDK, bulb model/firmware, build variant, expected result, observed result and evidence location.
 
+## Android TV preview
+
+The preview adapts the landscape tablet layout for the remote and uses the same bundled Android APK. Follow the TV plan for the complete remote journey and physical-TV qualification. [TV plan](ANDROID_TV_PLAN.md)
+
+On December 10, 2026, Android 1.6.5 diagnostics reached the stock sharing prompt, handled remote Back and captured red and blue from a separate test app. The 1.6.6 preview (build 13, target API 36, `b1c6aff` with the TV changes) was tested on `Television_1080p`, Android 16/API 36, at 1920 × 1080 and 320 dpi. Both launcher intents resolved. The TV launcher tile cold-started the bundled app with no Metro reverse.
+
+| Check | Observed on TV |
+| --- | --- |
+| Setup and idle brightness | Opened the TV numeric keyboard, entered `10.0.2.2`, dismissed the keyboard with Back and tested and saved the loopback WiZ fixture. A discrete brightness step changed the independent readback from 61% to 56% at 3300 K. |
+| Presets, search and font scale | Moved focus into the second preset row, opened Comedy, restored focus to its tile on Back, and applied it explicitly. The TV keyboard entered Wednesday and Back returned focus to the title field. The lookup opened the 2022 series in Preview. At 1.6× text, Home still exposed Start and the remote reached search, opened the keyboard and returned from search to the originating control. |
+| Background capture | Granted whole-display sharing and left the app for a separate red/green/blue source. All 120 sampled WiZ writes outside color transitions matched over 301 seconds, with 40 matches per color. The capture service reported 10.00 FPS, 3,034 frames and zero send errors. |
+| Stop and restore | Reopened the app from the TV launcher and selected **Stop sync** with the remote. Independent readback restored power on, 3300 K and 56% brightness. The app reported verified restoration and the fixture received no more writes after Stop. |
+| Recovery on the final APK | Back from sharing returned to Home with a cancellation message. Simulated loss of the starting bulb state prevented sync and color writes. A simulated rejected restore showed **Check bulb restoration** and named the affected fixture address. Turning the TV emulator display off stopped projection and independently restored the pre-sync state. |
+| Build and automated checks | `npm run check` passed 309 tests. Android TypeScript, the JVM frame-packing test, the bundled release build and APK signature verification passed. |
+
+The five-minute run preceded a layout adjustment to fit the full Preview image and caption, and to put recovery alerts ahead of Home controls on TV. The updated APK retained the bulb address and the applied Comedy look on upgrade. The fixture run used unprotected Android app content and a local WiZ responder. Physical TV discovery, couch-distance usability, protected playback behavior, and physical phone acceptance remain open. Local evidence is in [the TV preview build directory](../apps/android/android/app/build/tv-preview/).
+
+On December 10, the bundled YouTube for Android TV 5.30.301 reached its main activity on `Television_1080p` (`android-tv` x86, API 36, image revision 4). Android reported validated Ethernet and the activity logs showed no crash. The user's screenshot showed **YouTube is not supported on this device**, with an explanation that the device did not meet the technical requirements. Google requires certification for YouTube access from AOSP TV devices, and the emulator team acknowledged YouTube failures on TV system images after reports on API 34 and 36. Use a supported physical TV or streaming device to qualify official YouTube playback, and use the known-color test app for repeatable emulator capture checks. [YouTube device certification](https://developers.google.com/youtube/devices/living-room/announcements) · [Android Emulator issue](https://issuetracker.google.com/issues/518227413)
+
+The separate `Google_TV_1080p_API_36` AVD (`google-tv` x86_64, image revision 4) booted and resolved the Play Store listing intent to its sign-in activity. The image had no bundled YouTube package, and the APK from `Television_1080p` contains only x86 native code. The new AVD supports x86_64 and arm64-v8a. YouTube playback remains unverified on the Google TV image.
+
 ## Emulator smoke result · November 29, 2026
 
 Local branch `codex/android-bootstrap`, based on `32d7582` with the workspace changes. A clean npm install, Android type check, debug assembly and Windows suite (270 tests) passed. Installed `com.ambientlight` on the Android Studio x86_64 emulator (Android 17, API 37, app target 36) and launched with Metro. The Android layout reported the expected **RGB (255, 0, 0)**, and the screenshot showed the red swatch. Local evidence lives in `apps/android/android/app/build/android-smoke.png`. Debug APK SHA-256: `C21DB95B976DAA897FC33E00016D1847B8E1DAD9186A1262FC3C82ACB35C51BB`.

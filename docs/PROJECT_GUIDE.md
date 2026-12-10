@@ -12,14 +12,16 @@ The project began with the November 21, 2026 specification in the [Google Drive 
 | Developer setup, working agreements, and moving to another PC | [Development guide](DEVELOPMENT.md) |
 | Shared design and measured WiZ behavior | [Architecture](ARCHITECTURE.md) and [WiZ protocol](WIZ_PROTOCOL.md) |
 | Windows screens, rehearsal, and implementation notes | [Desktop UI design](UI_DESIGN.md) and [desktop handoff](HANDOFF_DESKTOP.md) |
-| Android milestones, test evidence, and UI | [Development plan](ANDROID_DEVELOPMENT_PLAN.md#milestones), [test plan](ANDROID_TEST_PLAN.md), and [UI/UX guide](ANDROID_UI_UX.md) |
+| Android milestones, TV preview, test evidence, and UI | [Development plan](ANDROID_DEVELOPMENT_PLAN.md#milestones), [TV plan](ANDROID_TV_PLAN.md), [test plan](ANDROID_TEST_PLAN.md), and [UI/UX guide](ANDROID_UI_UX.md) |
 
 ## Project files on Google Drive
 
 Use the `docs` subfolder of `Screen-Sync Ambilight` to find and save AmbientLight test builds and related
 documents. [Open the Drive folder](https://drive.google.com/drive/folders/1E_X1_BgglnN0eX0P6U3Xn6NFl_XIjNKB)
 
-The latest standalone Android test APK is version 1.6.5 (build 12). Adjust WiZ bulbs on Home before starting
+The latest Android test APK shared on Drive is version 1.6.5 (build 12). The local Android TV preview is version 1.6.6 (build 13). [TV plan](ANDROID_TV_PLAN.md)
+
+On 1.6.5, adjust WiZ bulbs on Home before starting
 sync. **Film & series** searches Wikipedia and TVmaze together and lets you choose if both find a match.
 [Download the Android 1.6.5 APK](https://drive.google.com/file/d/1GBhqHkery4MbRiWjnwgyeqETg6KI3u2O/view?usp=drivesdk)
 

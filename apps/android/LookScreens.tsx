@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {Image, ImageBackground, StyleSheet, useWindowDimensions, View, type ImageSourcePropType} from 'react-native';
+import {Image, ImageBackground, Platform, StyleSheet, useWindowDimensions, View, type ImageSourcePropType} from 'react-native';
 import {DESIGN_BRIGHTNESS, hsvToRgb, type Rgb} from '@ambientlight/core';
 import {colors, Icon, room, Tap, Text, ui, type SymbolName} from './controlsUI';
 import {roomOverlays, sampleColor} from './lookPreview';
@@ -45,7 +45,7 @@ export function Scene({look, activeTitle, hero, quiet, wide}: {
   if (quiet) return <View style={[s.scene, {minHeight: 120}]}>{content}</View>;
   const hue = optionsFor({...defaults, look}).hueTarget;
   return <ImageBackground source={room} resizeMode="cover" accessible={false}
-    style={[s.scene, {minHeight: wide ? Math.max(260, height * 0.55) : 164}]}>
+    style={[s.scene, {minHeight: !wide ? 164 : Platform.isTV ? Math.max(220, height * 0.46) : Math.max(260, height * 0.55)}]}>
     {hue !== undefined && <View pointerEvents="none" style={[StyleSheet.absoluteFill, {opacity: 0.11, backgroundColor: rgb(hsvToRgb({h: hue, s: 0.65, v: 0.7}))}]}/>}
     {hero && <Image accessible={false} source={require('./art/scene-shade.png')} resizeMode="stretch"
       style={s.sceneLayer}/>}
@@ -71,7 +71,7 @@ export function Picker({group, onGroup, selected, open, columns, focus}: {
     </Tap>;
   }
   return <View style={ui.stack}><View style={[s.segments, columns === 4 && {width: '44%'}]}>{(['film','game'] as const).map(g => <Tap key={g}
-    label={g === 'film' ? 'Film & series' : 'Game'} selected={group === g} onPress={() => onGroup(g)}
+    label={g === 'film' ? 'Film & series' : 'Game'} selected={group === g} light={group === g} onPress={() => onGroup(g)}
     style={[s.segment, group === g && {backgroundColor: colors.cream}]}>
     <Icon name={g} tint={group === g ? colors.ink : colors.text}/><Text style={[ui.label, group === g && {color: colors.ink}]}>
       {g === 'film' ? 'Film & series' : 'Game'}</Text></Tap>)}</View>
@@ -106,7 +106,8 @@ export function Preview({settings, id, wide, titleDetails}: {settings: Settings;
   return <View style={[ui.stack, wide && s.gridRow]}>
     {!wide && titleDetails}
     <View style={[ui.stack, wide && {flex: 1.12}]}>
-      <ImageBackground source={catalog[id].photo} resizeMode="cover" accessible={false} style={[s.scene, s.sampleRoom]}>
+      <ImageBackground source={catalog[id].photo} resizeMode="cover" accessible={false}
+        style={[s.scene, s.sampleRoom, Platform.isTV && {alignSelf: 'center', maxWidth: 330, maxHeight: 220}]}>
         {overlays.map(layer => <View key={layer.backgroundColor} pointerEvents="none" style={[StyleSheet.absoluteFill, layer]}/>)}
       </ImageBackground>
       <Text style={ui.note}>Illustrative room lighting</Text></View>

@@ -1,6 +1,6 @@
 # Android phone development plan
 
-The initial private, sideloadable APK targeted one Android phone and one WiZ bulb. The app can now save multiple WiZ addresses and verify each bulb’s restoration. The APK runs with the PC disconnected. Milestone 6 added manual looks and milestone 6.1 added title search and optional AI tuning. Android TV and Play Store distribution follow phone acceptance. [Four-bulb test plan](ANDROID_TEST_PLAN.md#four-bulb-sync)
+The initial private, sideloadable APK targeted one Android phone and one WiZ bulb. The app can now save multiple WiZ addresses and verify each bulb’s restoration. The APK runs with the PC disconnected. Milestone 6 added manual looks and milestone 6.1 added title search and optional AI tuning. The TV preview and handset acceptance run in parallel. Play Store distribution follows device acceptance. [Four-bulb test plan](ANDROID_TEST_PLAN.md#four-bulb-sync) · [TV plan](ANDROID_TV_PLAN.md)
 
 ## Starting point
 

@@ -1,12 +1,13 @@
 import {useEffect, useRef, useState} from 'react';
-import {Keyboard, Linking, NativeModules, Text, TextInput, View} from 'react-native';
+import {Keyboard, Linking, NativeModules, Platform, View} from 'react-native';
 import {getPilotMessage, MAX_WIZ_BULBS, parseResponse, WIZ_PORT} from '@ambientlight/core';
-import {Action, colors, ui} from './controlsUI';
+import {Action, colors, ControlInput, Text, ui} from './controlsUI';
 import {testBulb} from './testBulb';
 import {validHost} from './settings';
 
-export function ChooseBulbs({hosts, onUse, onBusy, diagnostics}: {
-  hosts: readonly string[]; onUse(hosts: readonly string[]): Promise<void>; onBusy(busy: boolean): void; diagnostics(): void;
+export function ChooseBulbs({hosts, onUse, onBusy, diagnostics, restoreDiagnostics}: {
+  hosts: readonly string[]; onUse(hosts: readonly string[]): Promise<void>; onBusy(busy: boolean): void;
+  diagnostics(): void; restoreDiagnostics: boolean;
 }) {
   const [ip, setIp] = useState('');
   const [selected, setSelected] = useState(hosts);
@@ -21,6 +22,7 @@ export function ChooseBulbs({hosts, onUse, onBusy, diagnostics}: {
 
   const atLimit = selected.length >= MAX_WIZ_BULBS;
   const changed = selected.length !== hosts.length || selected.some((host, i) => host !== hosts[i]);
+  const tv = Platform.isTV;
 
   async function run(action: 'search' | 'test' | 'save') {
     if (ongoing.current) return;
@@ -45,7 +47,7 @@ export function ChooseBulbs({hosts, onUse, onBusy, diagnostics}: {
       } else if (action === 'save') {
         await onUse(selected);
       } else {
-        setMessage('Searching this Wi-Fi…'); setAddresses([]);
+        setMessage(tv ? 'Searching the local network…' : 'Searching this Wi-Fi…'); setAddresses([]);
         const replies: {address: string; message: string}[] = await NativeModules.BulbDiscovery.search(getPilotMessage(), WIZ_PORT);
         const found = new Set<string>();
         for (const reply of replies) {
@@ -55,7 +57,8 @@ export function ChooseBulbs({hosts, onUse, onBusy, diagnostics}: {
           }
         }
         setAddresses([...found].sort());
-        setMessage(found.size ? 'Select a bulb to test.' : 'No bulbs found. Check bulb power and Wi-Fi, then search again or enter its IP address.');
+        setMessage(found.size ? 'Select a bulb to test.'
+          : `No bulbs found. Check bulb power and ${tv ? 'the network connection' : 'Wi-Fi'}, then search again or enter its IP address.`);
       }
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
@@ -69,18 +72,20 @@ export function ChooseBulbs({hosts, onUse, onBusy, diagnostics}: {
     }
   }
   return <View style={ui.stack}>
-    <Text style={ui.text}>Connect your phone and color WiZ bulbs to the same Wi-Fi.</Text>
+    <Text style={ui.text}>{tv ? 'Connect your TV and color WiZ bulbs to the same local network.'
+      : 'Connect your phone and color WiZ bulbs to the same Wi-Fi.'}</Text>
     {selected.length > 0 && <View style={ui.stack}>
       <Text style={ui.label}>Selected bulbs</Text>
       {selected.map(address => <Action title={`Remove ${address}`} key={address} disabled={busy}
         onPress={() => {setSelected(current => current.filter(host => host !== address)); setMessage(''); setError('');}}/>)}
     </View>}
-    <Action title="Find bulbs" icon="bulb" disabled={busy || atLimit} onPress={() => void run('search')}/>
+    <Action title="Find bulbs" icon="bulb" disabled={busy || atLimit} restoreFocus={tv && !restoreDiagnostics}
+      onPress={() => void run('search')}/>
     {addresses.filter(address => !selected.includes(address)).map(address =>
       <Action title={`Select ${address} for testing`} key={address} disabled={busy || atLimit}
         onPress={() => {setIp(address); setError('');}}/>)}
-    <Text style={ui.label}>Enter IP address</Text><TextInput accessibilityLabel="Bulb IP address" placeholder="192.168.1.42"
-      placeholderTextColor={colors.muted} style={[ui.card, ui.text, {minHeight: 52}]} keyboardType="decimal-pad" editable={!busy && !atLimit}
+    <Text style={ui.label}>Enter IP address</Text><ControlInput accessibilityLabel="Bulb IP address" placeholder="192.168.1.42"
+      style={tv ? undefined : [ui.card, ui.text, {minHeight: 52}]} keyboardType="decimal-pad" editable={!busy && !atLimit}
       value={ip} onChangeText={value => {setIp(value); setError('');}}/>
     {!!error && <Text accessibilityLiveRegion="polite" style={[ui.note,{color: colors.warn}]}>{error}</Text>}
     <Text style={ui.note}>{atLimit ? `You can select up to ${MAX_WIZ_BULBS} WiZ bulbs.`
@@ -90,6 +95,6 @@ export function ChooseBulbs({hosts, onUse, onBusy, diagnostics}: {
     {blocked && <Action title="Open app settings" onPress={() => void Linking.openSettings()}/>}
     <Action title={selected.length ? `Use ${selected.length} WiZ bulb${selected.length === 1 ? '' : 's'}` : 'Clear bulb selection'}
       primary disabled={busy || !changed} onPress={() => void run('save')}/>
-    <Action title="Capture diagnostics" disabled={busy} onPress={diagnostics}/>
+    <Action title="Capture diagnostics" disabled={busy} restoreFocus={tv && restoreDiagnostics} onPress={diagnostics}/>
   </View>;
 }
