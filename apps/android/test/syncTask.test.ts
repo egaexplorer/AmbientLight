@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import {it} from 'node:test';
 import {Buffer} from 'buffer';
-import {IdleBulbBrightness, type PilotState, type SetPilotParams, wizPower} from '@ambientlight/core';
-import {FakeSocket} from '../../../packages/core/test/helpers.js';
+import {IdleBulbBrightness, type PilotState, SCREEN_QUADRANTS, type SetPilotParams, wizPower} from '@ambientlight/core';
+import {FakeSocket, QUADRANT_COLORS, quadrantFrame} from '../../../packages/core/test/helpers.js';
+import {defaults} from '../settings.js';
 import {runSync} from '../syncTask.js';
 
 const hosts = ['192.168.1.40', '192.168.1.41', '192.168.1.42', '192.168.1.43'];
@@ -16,7 +17,8 @@ const states: PilotState[] = [
 const rgba = Buffer.from([255, 0, 0, 255]).toString('base64');
 const reason = 'Screen sharing ended.';
 
-function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup cancelled', idle?: {dimming: number} | {powerOff: string}) {
+function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup cancelled',
+  idle?: {dimming: number} | {powerOff: string}, assigned = false) {
   const socket = new FakeSocket();
   const originals = new Map(hosts.map((host, index) => [host, states[index]!]));
   const current = new Map(originals);
@@ -45,20 +47,34 @@ function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup 
       assert.equal(initialReads.size, hosts.length);
       live.set(address, params);
       current.set(address, {state: true, ...params});
+      if (assigned && frames === 2 && address === hosts[0]) resolve(reason);
     } else {
       restores.set(address, params);
       if (mode !== 'restore fails' || address !== hosts[2]) current.set(address, params);
     }
   };
 
-  const run = () => runSync({runId: 1, hosts, settings: null}, {
+  const initialFrame = quadrantFrame(7, 5, QUADRANT_COLORS, 4);
+  const nextFrame = quadrantFrame(7, 5, [[0, 255, 0], ...QUADRANT_COLORS.slice(1)], 4);
+  const settings = assigned ? JSON.stringify({
+    ...defaults, hosts, bulbAreas: Object.fromEntries(hosts.map((host, index) => [host, SCREEN_QUADRANTS[index]])),
+  }) : null;
+  const sentColors: string[] = [];
+  const run = () => runSync({runId: 1, hosts, settings}, {
     waitForStop: () => stop,
     latestFrame: async () => {
       frames++;
+      if (assigned) {
+        const frame = frames === 1 ? initialFrame : nextFrame;
+        return {width: frame.width, height: frame.height, rgba: Buffer.from(frame.data).toString('base64')};
+      }
       return {width: 1, height: 1, rgba};
     },
     updateSync(_runId, _phase, _detail, color) {
-      if (color) resolve(reason);
+      if (color) {
+        sentColors.push(color);
+        if (!assigned) resolve(reason);
+      }
     },
     async finishSync(...result) { finish = result; },
   }, async () => socket);
@@ -84,7 +100,7 @@ function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup 
     await run();
   })().finally(() => clearTimeout(deadline));
 
-  return {socket, originals, current, live, restores, finished, get frames() { return frames; }, get finish() { return finish; }};
+  return {socket, originals, current, live, restores, sentColors, finished, get frames() { return frames; }, get finish() { return finish; }};
 }
 
 it('fans one captured frame out to four bulbs and verifies each original state on Stop', async () => {
@@ -99,6 +115,23 @@ it('fans one captured frame out to four bulbs and verifies each original state o
   assert.deepEqual(run.finish, [1, `${reason} Original bulb settings restored and verified.`, 'verified', []]);
   assert.equal(run.socket.listenerCount, 0);
   assert.equal(run.socket.closed, true);
+});
+
+it('routes four Android capture quadrants and updates only the changed bulb', async () => {
+  const run = setup('normal', undefined, true);
+  await run.finished;
+  const live = run.socket.sent.flatMap(({address, message}) => {
+    const {method, params} = JSON.parse(message) as {method: string; params: SetPilotParams};
+    return method === 'setPilot' && params.state === undefined ? [{address, rgb: [params.r, params.g, params.b]}] : [];
+  });
+  assert.deepEqual(live, [
+    ...hosts.map((address, index) => ({address, rgb: QUADRANT_COLORS[index]})),
+    {address: hosts[0], rgb: [0, 255, 0]},
+  ]);
+  assert.equal(run.frames, 2);
+  assert.equal(run.sentColors[0], 'rgb(255,0,0)');
+  assert.deepEqual(run.current, run.originals);
+  assert.equal(run.finish?.[2], 'verified');
 });
 
 it('restores the last idle adjustment when screen sync stops', async () => {

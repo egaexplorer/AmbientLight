@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   applyLook,
   applyPace,
+  type BulbAreas,
   type CalibrationOptions,
   type ColorMode,
   DEFAULT_CALIBRATION,
@@ -10,12 +11,14 @@ import {
   DESIGN_BRIGHTNESS,
   type FilmLook,
   type GamePace,
+  isScreenArea,
   MAX_BRIGHTNESS_SETTING,
   MAX_FPS,
   migrateBrightnessSetting,
   MIN_BRIGHTNESS_SETTING,
   MIN_FPS,
   scaleBrightness,
+  selectedBulbAreas,
   type SyncOptions,
 } from "@ambientlight/core";
 import { UserError } from "./errors.js";
@@ -32,6 +35,8 @@ export const CAPTURE_BACKENDS: readonly CaptureBackend[] = ["gdi", "screenshot-d
 export interface AppConfig {
   /** Bulb IP addresses (assign them a DHCP reservation in your router). */
   bulbs: string[];
+  /** Windows app assignments by WiZ IP. An absent entry follows the full screen. */
+  bulbAreas?: BulbAreas;
   fps: number;
   capture: CaptureBackend;
   /** Display id from `ambientlight displays`; undefined = primary display. */
@@ -162,6 +167,12 @@ export function validateConfigFile(value: unknown, source: string): ConfigFile {
         }
         out.bulbs = raw.map((ip: string) => ip.trim());
         break;
+      case "bulbAreas":
+        if (!isRecord(raw) || !Object.values(raw).every(isScreenArea)) {
+          throw new UserError(`${source}: "bulbAreas" must map bulb IPs to screen areas`);
+        }
+        out.bulbAreas = raw as BulbAreas;
+        break;
       case "screen":
         if (raw !== null && typeof raw !== "string" && typeof raw !== "number") {
           throw new UserError(`${source}: "screen" must be a display id, or null for the primary display`);
@@ -245,6 +256,7 @@ export function applyConfigFile(file: ConfigFile | undefined): AppConfig {
     Object.assign(config, rest);
     if (brightness !== undefined) config.brightness = brightnessScale === DESIGN_BRIGHTNESS ? brightness : migrateBrightnessSetting(brightness);
     if (rest.bulbs) config.bulbs = [...rest.bulbs];
+    if (rest.bulbAreas) config.bulbAreas = selectedBulbAreas(rest.bulbAreas, config.bulbs);
     if (screen !== undefined) config.screen = screen ?? undefined;
     if (weatherArea !== undefined) config.weatherArea = weatherArea ?? undefined;
     if (calibration) Object.assign(config.calibration, calibration);
@@ -270,6 +282,8 @@ export function checkConfigLimits(config: AppConfig): AppConfig {
  */
 export function toConfigFile(config: AppConfig): ConfigFile {
   const file: ConfigFile = { bulbs: [...config.bulbs] };
+  const areas = selectedBulbAreas(config.bulbAreas, config.bulbs);
+  if (Object.keys(areas).length) file.bulbAreas = areas;
   const out = file as Record<string, unknown>;
   for (const key of Object.keys(DEFAULT_CONFIG) as Array<keyof AppConfig>) {
     if (key === "bulbs" || key === "calibration") continue;

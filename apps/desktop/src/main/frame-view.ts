@@ -84,6 +84,7 @@ export class FrameViews {
 
     const bulb = bulbPreview(report.output, this.paleWhite);
     return {
+      ...(report.area ? { area: report.area } : {}),
       screen: toHex(report.average),
       hue: toHex(report.color),
       bulb: bulb.color,

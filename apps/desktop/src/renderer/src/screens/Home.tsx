@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   type BulbBrightness, DESIGN_BRIGHTNESS, filmSeriesMiss, filmSeriesTitleLabel, MAX_BRIGHTNESS_SETTING,
-  MIN_BRIGHTNESS_SETTING, summarizeBulbBrightness, WIZ_MAX_DIMMING, WIZ_MIN_DIMMING,
+  MIN_BRIGHTNESS_SETTING, SCREEN_AREA_LABELS, summarizeBulbBrightness, WIZ_MAX_DIMMING, WIZ_MIN_DIMMING,
 } from "@ambientlight/core";
 import type { AppState, FrameView, LookChoice, TitleKind } from "../../../shared/api";
 import { api } from "../api";
@@ -124,7 +124,8 @@ export function Home({
           <div className="grid grid-cols-3 gap-3">
             <Swatch color={live?.screen} label="Screen average" value={live?.screen ?? "—"} />
             <Swatch color={live?.hue} label="Hue source (dominant)" value={live?.hue ?? "—"} />
-            <Swatch color={live?.bulb} label="Bulb shows" value={live ? `${live.bulb} · ${live.bulbText}` : "Not syncing"} />
+            <Swatch color={live?.bulb} label={live?.area ? `Bulb shows · ${SCREEN_AREA_LABELS[live.area]}` : "Bulb shows"}
+              value={live ? `${live.bulb} · ${live.bulbText}` : "Not syncing"} />
           </div>
           <p className="m-0 text-[13px] tabular-nums text-muted">{statsText(live)}</p>
           {problem && (

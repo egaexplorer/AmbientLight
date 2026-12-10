@@ -188,8 +188,9 @@ The Android TV preview runs in parallel with phone acceptance. See the [Android 
 - [x] Android 6.1 adds title lookup, cached offline matches and optional tap-to-tune AI through Preview and apply. [Development and acceptance](ANDROID_DEVELOPMENT_PLAN.md#milestones) · [UI/UX principles for new features](ANDROID_UI_UX.md#android-uiux-principles)
 - [x] Select multiple WiZ bulbs and verify restoration per bulb on Android. The Android headless sync task and
       Windows controller passed four-bulb tests with simulated replies. [Test coverage](ANDROID_TEST_PLAN.md#four-bulb-sync)
-- [ ] Run four physical WiZ bulbs together on Windows and Android. Verify the saved selection, live colors and
-      individual restoration, including Android background sync and notification Stop.
+- [x] Run four physical WiZ bulbs on Windows and the Android emulator. Verify saved assignments, different live
+      colors per area, and individual restoration, including Android background sync and notification Stop.
+      [Live results](ANDROID_TEST_PLAN.md#screen-area-acceptance-on-december-10-2026)
 - [x] Change looks and sync brightness during playback. [Milestone 6 results](ANDROID_TEST_PLAN.md#milestone-6--phone-controls)
 - [ ] Show screen average, dominant hue and output together in diagnostics.
 - [ ] Expose advanced calibration separately from everyday brightness and response.
@@ -202,6 +203,10 @@ The Android TV preview runs in parallel with phone acceptance. See the [Android 
 - [ ] Re-run discovery periodically (e.g. every 60 s) so bulbs that join later appear (SignalRGB plugin)
 
 ### Backlog: bulb controls and title search
+
+- [x] **Assign WiZ bulbs to screen areas on Windows and Android.** The bulb picker shows a 2×2 screen diagram
+      with identification and a full-screen default. Each assigned area has its own color history and resend timing.
+      [Four-bulb test record](ANDROID_TEST_PLAN.md#four-bulb-sync)
 
 - [x] **Manual bulb power on Home.** Turn saved bulbs on or off together or individually while sync is idle.
       Supports WiZ on Windows and Android and the configured BARDI bulb on Windows. Each bulb confirms its own
@@ -224,8 +229,6 @@ The Android TV preview runs in parallel with phone acceptance. See the [Android 
 
 ## Later ideas
 
-- [ ] **Assign WiZ bulbs to screen areas.** On Windows and Android, show a simple 2×2 grid over the captured
-      screen or app. Let each bulb follow one quadrant. Bulbs with no assignment follow the full screen.
 - Audio-reactive mode (WASAPI loopback, see MihirGupta07/wiz-sync)
 - TV sources that screen capture can't reach: an HDMI capture device between the source and the TV, read like a
   webcam, as dedicated sync boxes do. Untested here

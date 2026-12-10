@@ -114,7 +114,7 @@ export function createMockApi(): AmbientApi {
       await wait(1400);
       return { ok: true };
     },
-    setBulbs: async (ips) => set({ bulbs: ips }),
+    setBulbs: async (ips, areas = {}) => set({ bulbs: ips, bulbAreas: areas }),
     setBardi: async (setup) => {
       if (setup) return set({ bardiIp: setup.ip, bardiDeviceId: setup.deviceId });
       delete state.bardiIp;
@@ -177,7 +177,10 @@ export function createMockApi(): AmbientApi {
       timer = setInterval(() => {
         tick++;
         const [screen, hue, bulb] = palette[Math.floor(tick / 30) % palette.length]!;
+        const areas = new Set(state.bulbs.map((ip) => state.bulbAreas?.[ip] ?? "full"));
+        if (state.bardiIp) areas.add("full");
         const frame: FrameView = {
+          ...(areas.size > 1 ? { area: state.bulbAreas?.[state.bulbs[0]!] ?? "full" } : {}),
           screen,
           hue,
           bulb,

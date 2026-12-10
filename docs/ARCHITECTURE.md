@@ -27,6 +27,12 @@ flowchart LR
 
 `SyncEngine` drives this loop at the configured FPS (default 20, the rate measured to work on the user's WiZ bulb).
 
+For area sync, Windows and Android store optional `bulbAreas` by selected WiZ IP. Values are `top-left`,
+`top-right`, `bottom-left`, and `bottom-right`. A missing assignment uses the full frame. One engine captures
+one frame per tick and splits it at the current horizontal and vertical midpoints. Extra pixels in odd dimensions
+go to the right and bottom. An area shares its color analysis, smoothing, scene cuts, white hysteresis, and
+keep-alive timing across its assigned bulbs. The session snapshots and restores each bulb individually.
+
 ### Latency budget
 
 Measured on the user's PC (Windows 11, one 1920×1080 display at 125 % scaling, 64×36 frames), 2026-11-21:

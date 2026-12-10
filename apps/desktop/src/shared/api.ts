@@ -1,6 +1,7 @@
 // The contract between the main process and the renderer. Types only, plus the channel names: the renderer reaches the
 // main process through `window.ambient` (src/preload), never through Node.js.
 import type { BulbBrightness, BulbPower, FilmSeriesKind, FilmSeriesSuggestion, GameLookName, LookName, LookTuning, SessionState, TitleKind } from "@ambientlight/core";
+import type { BulbAreas, ScreenArea } from "@ambientlight/core";
 
 export type { TitleKind } from "@ambientlight/core";
 
@@ -41,6 +42,7 @@ export interface BulbInfo {
 export interface AppState {
   /** Configured WiZ bulb IPs. */
   bulbs: string[];
+  bulbAreas?: BulbAreas;
   bardiIp?: string;
   bardiDeviceId?: string;
   sync: SessionState;
@@ -68,6 +70,7 @@ export interface BardiSetup {
 
 /** One live update for the Home screen (about 10 a second while syncing). */
 export interface FrameView {
+  area?: ScreenArea;
   /** Screen average, as #rrggbb. */
   screen: string;
   /** The color the hue comes from. */
@@ -152,7 +155,7 @@ export interface AmbientApi {
   getState(): Promise<AppState>;
   discover(): Promise<DiscoverResult>;
   identify(ip: string): Promise<IdentifyOutcome>;
-  setBulbs(ips: string[]): Promise<AppState>;
+  setBulbs(ips: string[], areas?: BulbAreas): Promise<AppState>;
   setBardi(setup: BardiSetup | null): Promise<AppState>;
   findBardiIp(deviceId: string): Promise<string | null>;
   getAiKeyStatus(): Promise<AiKeyStatus>;

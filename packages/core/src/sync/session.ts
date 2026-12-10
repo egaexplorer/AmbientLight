@@ -1,4 +1,5 @@
 import { type Clock, systemClock } from "../platform/timers.js";
+import { type BulbAreas, isScreenArea } from "./areas.js";
 import { type FrameReport, SyncEngine, type SyncOptions } from "./engine.js";
 import type { ScreenCapturer, SessionLight } from "./types.js";
 
@@ -8,6 +9,7 @@ export type SessionState = "idle" | "starting" | "running" | "stopping";
 export interface SyncSessionOptions {
   capturer: ScreenCapturer;
   lights: readonly SessionLight[];
+  bulbAreas?: BulbAreas | undefined;
   sync?: Partial<SyncOptions>;
   /** Read each bulb's state before syncing and put it back on `stop()`. Default true. */
   restoreOnExit?: boolean;
@@ -34,6 +36,7 @@ export interface StopResult {
  */
 export class SyncSession {
   private readonly lights: readonly SessionLight[];
+  private readonly bulbAreas: BulbAreas | undefined;
   private readonly events: SyncSessionEvents;
   private readonly restoreOnExit: boolean;
   private readonly clock: Clock;
@@ -47,6 +50,7 @@ export class SyncSession {
   constructor(options: SyncSessionOptions, events: SyncSessionEvents = {}) {
     this.capturer = options.capturer;
     this.lights = options.lights;
+    this.bulbAreas = options.bulbAreas;
     this.sync = { ...options.sync };
     this.restoreOnExit = options.restoreOnExit ?? true;
     this.clock = options.clock ?? systemClock;
@@ -132,7 +136,10 @@ export class SyncSession {
   private createEngine(): SyncEngine {
     return new SyncEngine(
       this.capturer,
-      this.lights,
+      this.lights.map((sink) => {
+        const area = this.bulbAreas?.[sink.host];
+        return isScreenArea(area) ? { sink, area } : sink;
+      }),
       this.sync,
       { onFrame: (report) => this.events.onFrame?.(report), onError: (error) => this.events.onError?.(error) },
       this.clock,

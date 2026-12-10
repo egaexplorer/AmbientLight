@@ -77,8 +77,10 @@ export async function runSync(
           colorAttempted = true;
           await super.setColor(color);
           sends++;
-          const {r, g, b} = previewRgb(color);
-          lastColor = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+          if (host === hosts[0]) {
+            const {r, g, b} = previewRgb(color);
+            lastColor = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+          }
         }
         override async captureRestore() {
           const original = snapshot(await this.getPilot());
@@ -91,7 +93,8 @@ export async function runSync(
           };
         }
       }(host, opened));
-      session = new SyncSession({capturer, lights, sync: optionsFor(readSettings(settings).settings)}, {
+      const saved = readSettings(settings).settings;
+      session = new SyncSession({capturer, lights, bulbAreas: saved.bulbAreas, sync: optionsFor(saved)}, {
         onState(state) {
           if (state === 'running' && !stopping) bridge.updateSync(runId, state, `Syncing ${target} · Waiting for first update…`, null);
         },

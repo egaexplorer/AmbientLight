@@ -4,13 +4,52 @@ import {
   type ColorSink,
   type FrameReport,
   type PixelFrame,
+  SCREEN_QUADRANTS,
   SyncEngine,
   type SyncOptions,
   type WizColor,
 } from "../src/index.js";
-import { FakeCapturer, FakeClock, RecordingSink, solidFrame } from "./helpers.js";
+import { FakeCapturer, FakeClock, QUADRANT_COLORS, quadrantFrame, RecordingSink, solidFrame } from "./helpers.js";
 
 describe("SyncEngine", () => {
+  it("routes a single frame to areas with independent resend timers after rotation", async () => {
+    const sinks = SCREEN_QUADRANTS.map(() => new RecordingSink());
+    const sameArea = new RecordingSink();
+    const full = new RecordingSink();
+    const clock = new FakeClock();
+    const first = quadrantFrame(7, 5);
+    const rotated = quadrantFrame(5, 7);
+    const changed = quadrantFrame(5, 7, [[0, 255, 0], ...QUADRANT_COLORS.slice(1)]);
+    const capturer = new FakeCapturer(first, rotated, changed);
+    const engine = new SyncEngine(capturer, [
+      ...SCREEN_QUADRANTS.map((area, index) => ({ area, sink: sinks[index]! })),
+      { area: "top-left", sink: sameArea },
+      full,
+    ], { smoothing: 1 }, {}, clock);
+
+    assert.equal((await engine.tick()).area, "top-left");
+    assert.equal(capturer.calls, 1);
+    assert.deepEqual(sinks.map(({ colors }) => {
+      const { r, g, b } = colors[0]!;
+      return [r, g, b];
+    }), QUADRANT_COLORS);
+    assert.deepEqual(sameArea.colors, sinks[0]!.colors);
+    assert.notDeepEqual(full.colors[0], sinks[0]!.colors[0]);
+
+    clock.time = 100;
+    await engine.tick();
+    assert.deepEqual(sinks.map(({ colors }) => colors.length), [1, 1, 1, 1]);
+    clock.time = 200;
+    assert.equal((await engine.tick()).cut, true);
+    assert.deepEqual(sinks.map(({ colors }) => colors.length), [2, 1, 1, 1]);
+    assert.deepEqual(sameArea.colors, sinks[0]!.colors);
+
+    clock.time = 2000;
+    await engine.tick();
+    assert.deepEqual(sinks.map(({ colors }) => colors.length), [2, 2, 2, 2]);
+    assert.equal(capturer.calls, 4);
+  });
+
   it("sends the first frame, skips unchanged frames, and re-sends after keepAliveMs", async () => {
     const clock = new FakeClock();
     const sink = new RecordingSink();

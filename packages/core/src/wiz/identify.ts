@@ -29,17 +29,21 @@ export async function identifyBulb(light: WizLight, options: IdentifyOptions = {
   const flash = { ...DEFAULT_IDENTIFY_FLASH, ...options.flash };
   const previous = await light.getPilot();
 
-  for (let i = 0; i < flashes; i++) {
-    await light.setPilot(flash);
-    await sleep(options.onMs ?? 400);
-    await light.setPilot({ state: false });
-    await sleep(options.offMs ?? 300);
-  }
-
+  let restored = false;
   try {
-    await light.setPilotConfirmed(pilotToRestoreParams(previous));
-    return { host: light.host, restored: true };
-  } catch {
-    return { host: light.host, restored: false };
+    for (let i = 0; i < flashes; i++) {
+      await light.setPilot(flash);
+      await sleep(options.onMs ?? 400);
+      await light.setPilot({ state: false });
+      await sleep(options.offMs ?? 300);
+    }
+  } finally {
+    try {
+      await light.setPilotConfirmed(pilotToRestoreParams(previous));
+      restored = true;
+    } catch {
+      // The caller reports an unconfirmed restore.
+    }
   }
+  return { host: light.host, restored };
 }

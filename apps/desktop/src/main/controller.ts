@@ -1,4 +1,5 @@
 import {
+  type BulbAreas,
   type BulbPower,
   discoverBulbs,
   FILM_LOOKS,
@@ -12,6 +13,7 @@ import {
   normalizeTitle,
   searchFilmAndSeries,
   type ScreenCapturer,
+  selectedBulbAreas,
   type SessionLight,
   splitYear,
   SyncSession,
@@ -108,6 +110,7 @@ export class AppController {
     const options = this.syncOptions();
     return {
       bulbs: [...this.config.bulbs],
+      ...(this.config.bulbAreas ? { bulbAreas: { ...this.config.bulbAreas } } : {}),
       ...(bardiIp ? { bardiIp } : {}),
       ...(bardiDeviceId ? { bardiDeviceId } : {}),
       sync: this.starting && (!this.session || this.session.state === "idle") ? "starting" : this.session?.state ?? "idle",
@@ -145,6 +148,9 @@ export class AppController {
 
   async identify(ip: string): Promise<IdentifyOutcome> {
     if (this.powerChange) return { ok: false, message: "Wait for the current bulb power change." };
+    if (this.identifying || this.changingBulbs || this.savingBardi || this.closing) {
+      return { ok: false, message: "Wait for the current bulb action to finish." };
+    }
     this.identifying++;
     try {
       await this.bulbBrightness.finish();
@@ -161,16 +167,18 @@ export class AppController {
   }
 
   /** Saves the bulb list. While syncing, the old bulbs are restored and the new ones take over. */
-  async setBulbs(ips: string[]): Promise<AppState> {
+  async setBulbs(ips: string[], areas = this.config.bulbAreas): Promise<AppState> {
     if (this.savingBardi) throw new UserError("Wait until the BARDI setup finishes.");
     if (this.changingBulbs) throw new UserError("Wait until the WiZ bulb selection is saved.");
+    if (this.identifying || this.closing) throw new UserError("Wait until the current bulb action finishes.");
     if (ips.some((ip) => ip === this.platform.bardi?.ip)) throw new UserError("That IP address is already set up as a BARDI bulb.");
     const wasRunning = this.isRunning();
     this.changingBulbs = true;
     try {
       await this.finishIdleBulbChanges();
       if (wasRunning) await this.stopSync();
-      this.config = this.platform.saveConfig({ ...this.config, bulbs: [...ips] });
+      const bulbAreas: BulbAreas = selectedBulbAreas(areas, ips);
+      this.config = this.platform.saveConfig({ ...this.config, bulbs: [...ips], bulbAreas });
     } finally {
       this.changingBulbs = false;
     }
@@ -349,6 +357,7 @@ export class AppController {
     if (this.starting) return this.starting;
     if (this.isRunning()) return this.getState();
     if (this.changingBulbs || this.closing) throw new UserError("Wait until the current action finishes.");
+    if (this.identifying) throw new UserError("Wait until identification finishes.");
     if (this.savingBardi) throw new UserError("Wait until the BARDI setup finishes.");
     if (this.config.bulbs.length === 0 && !this.platform.bardi?.ip) throw new UserError("Add a bulb first: press Find bulbs.");
     this.starting = this.startSession();
@@ -379,6 +388,7 @@ export class AppController {
         {
           capturer: this.capturer,
           lights,
+          bulbAreas: this.config.bulbAreas,
           sync: this.syncOptions(),
           restoreOnExit: this.config.restoreOnExit,
         },

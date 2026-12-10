@@ -14,7 +14,7 @@ a change): <https://claude.ai/artifact/9de8MxMAdW5DoCv6J7tHWN>
 | Artboard | Milestone | What it shows |
 | --- | --- | --- |
 | Home | Demo flow (2026-11-26) | Start/Stop, live colors, film or game look, bulbs strip |
-| Find bulbs dialog | Demo flow | Discovery results, Blink, add by IP, what to try when nothing answers (search again first, firewall last) |
+| Find bulbs dialog | Demo flow | Discovery results, Identify, screen-area assignment, add by IP, and recovery when nothing answers |
 | Bulbs | MVP (2026-12-12) | One card per bulb: power, Blink, Check report, remove |
 | Tuning | MVP | Sliders for the calibration and sync options, reset per slider |
 | First-run setup wizard | MVP | WiZ app checklist, find bulbs, display, done |
@@ -127,8 +127,8 @@ What backs each control. "IPC" names the `window.ambient` call (see ARCHITECTURE
 | Shortcuts | Open file, Reload keys | IPC `openShortcutsFile` (`shell.openPath`), `reloadShortcuts` (read `shortcuts.json`, register again) |
 | Shortcut popup | Title and detail | `ambient:toast` from `ShortcutActions` (a look with its set, the set, sync on/off, brightness and cap, or an error), worded by `toastText` |
 | Find bulbs | Search again | IPC `bulbs.discover` (`discoverBulbs` on every adapter's broadcast address) |
-| Find bulbs | Blink | IPC `bulbs.identify` (`identifyBulb`: flash and restore) |
-| Find bulbs | Add by IP, Use N bulbs | IPC `config.save` (`bulbs`) |
+| Find bulbs | Identify | IPC `bulbs.identify` (`identifyBulb` flashes and restores the bulb) |
+| Find bulbs | Add by IP, assign a screen area, Use N bulbs | Save `bulbs` and `bulbAreas` together |
 | Bulbs | Power | Reuse Home's `readBulbPower` and `setBulbPower` calls when this page is built. |
 | Bulbs | Check | IPC `bulbs.check` (`checkBulb` report and verdict) |
 | Tuning | Scene cut, Updates per second, Colorful areas count more | `sceneCut`, `fps`, `colorWeighting` |

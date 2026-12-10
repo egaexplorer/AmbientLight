@@ -140,6 +140,18 @@ describe("identifyBulb", () => {
     assert.deepEqual(setPilots(socket).at(-1), { state: false });
   });
 
+  it("attempts restoration when a flash fails after changing the bulb", async () => {
+    const original = { state: true, temp: 2700, dimming: 60 };
+    const socket = answeringSocket(original);
+    const respond = socket.responder;
+    socket.responder = (packet) => {
+      if (parse(packet.message).params?.state === false) throw new Error("send failed");
+      return respond?.(packet);
+    };
+    await assert.rejects(identifyBulb(new WizLight(HOST, socket), { onMs: 0, offMs: 0 }), /send failed/);
+    assert.deepEqual(setPilots(socket).at(-1), original);
+  });
+
   it("fails without touching the bulb when it doesn't answer", async () => {
     const socket = new FakeSocket();
     const light = new WizLight(HOST, socket, { requestTimeoutMs: 20, retransmitAfterMs: 0 });

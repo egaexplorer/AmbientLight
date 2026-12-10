@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { describe, it } from "node:test";
-import { FAST_SMOOTHING, FILM_LOOKS, GAME_LOOKS, type ScreenCapturer, type SetPilotParams, type SyncSession, tuneLook } from "@ambientlight/core";
+import { FAST_SMOOTHING, FILM_LOOKS, GAME_LOOKS, SCREEN_QUADRANTS, type ScreenCapturer, type SetPilotParams, type SyncSession, tuneLook } from "@ambientlight/core";
 import { type AppConfig, applyConfigFile, lookForTitleInfo, TitleError, type TitleInfo, toConfigFile, UserError, validateConfigFile } from "@ambientlight/node";
-import { FakeCapturer, FakeSocket, solidFrame } from "../../../packages/core/test/helpers.js";
+import { FakeCapturer, FakeSocket, QUADRANT_COLORS, quadrantFrame, solidFrame } from "../../../packages/core/test/helpers.js";
 import type { AppState, FrameView } from "../src/shared/api.js";
 import { AppController, type Platform } from "../src/main/controller.js";
 import { checkBulbList, checkResponseSpeed } from "../src/main/validate.js";
@@ -92,13 +92,17 @@ const setPilots = (socket: FakeSocket) =>
   socket.sent.map((d) => JSON.parse(d.message) as { method: string; params: Record<string, unknown> }).filter((m) => m.method === "setPilot");
 
 describe("AppController", () => {
-  it("saves four WiZ bulbs, sends each the same color, and restores each on stop", async () => {
-    const initial = setup({ bulbs: [] });
+  for (const assigned of [false, true]) it(`reloads four WiZ bulbs, sends ${assigned ? "each its assigned area" : "each the full screen"}, and restores each on stop`, async () => {
+    const initial = setup({ bulbs: [], fps: 1 });
     const addresses = [BULB, "192.168.1.51", "192.168.1.52", "192.168.1.53"];
-    assert.deepEqual((await initial.controller.setBulbs(checkBulbList(addresses))).bulbs, addresses);
+    const bulbAreas = assigned ? Object.fromEntries(addresses.map((ip, index) => [ip, SCREEN_QUADRANTS[index]!])) : {};
+    assert.deepEqual((await initial.controller.setBulbs(checkBulbList(addresses), bulbAreas)).bulbs, addresses);
     const saved = JSON.stringify(toConfigFile(initial.saved.at(-1)!));
     const { controller, platform, frames } = setup(applyConfigFile(validateConfigFile(JSON.parse(saved), "four bulbs")));
     assert.deepEqual(controller.getState().bulbs, addresses);
+    assert.deepEqual(controller.getState().bulbAreas ?? {}, bulbAreas);
+    const capturer = new FakeCapturer(assigned ? quadrantFrame(7, 5) : solidFrame(255, 0, 0));
+    platform.createCapturer = () => capturer;
 
     const originals = new Map(addresses.map((address, index) => [address, { state: true, temp: 2700 + index * 500, dimming: 60 + index }]));
     const socket = new FakeSocket();
@@ -124,8 +128,11 @@ describe("AppController", () => {
       colors.push(commands[0]!.params);
       assert.deepEqual(commands.at(-1)?.params, originals.get(address));
     }
-    assert.equal(colors[0]?.r, 255);
-    for (const color of colors) assert.deepEqual(color, colors[0]);
+    assert.equal(frames[0]?.area, assigned ? "top-left" : undefined);
+    assert.deepEqual(colors.map(({ r, g, b }) => [r, g, b]), assigned ? QUADRANT_COLORS : addresses.map(() => QUADRANT_COLORS[0]));
+    assert.equal(capturer.calls, 1);
+    assert.deepEqual((await controller.setBulbs(addresses.slice(1))).bulbAreas, assigned
+      ? Object.fromEntries(addresses.slice(1).map((ip, index) => [ip, SCREEN_QUADRANTS[index + 1]!])) : {});
   });
 
   it("syncs, streams frame views, and restores the bulb on stop", async () => {

@@ -54,6 +54,14 @@ it('loads four selected bulbs and keeps valid unique addresses within the select
   assert.deepEqual(readSettings(JSON.stringify({...defaults, host: hosts[0]})).settings.hosts, []);
 });
 
+it('loads only valid quadrant assignments for selected bulbs', () => {
+  const hosts = ['192.168.1.40', '192.168.1.41', '192.168.1.42'];
+  const stored = {...defaults, hosts, bulbAreas: {
+    [hosts[0]!]: 'bottom-right', [hosts[1]!]: 'full', [hosts[2]!]: 'middle', '192.168.1.99': 'top-left',
+  }};
+  assert.deepEqual(readSettings(JSON.stringify(stored)).settings.bulbAreas, {[hosts[0]!]: 'bottom-right'});
+});
+
 it('matches Windows brightness scaling for Horror and No look', () => {
   for (const [brightness, peak] of [[50, 23], [100, 45], [150, 68]] as const) {
     const horror = optionsFor({...defaults, brightness, look: 'film:horror'});

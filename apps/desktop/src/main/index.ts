@@ -17,6 +17,7 @@ import {
   lookForTitleInfo,
   saveConfigFile,
   UserError,
+  validateConfigFile,
 } from "@ambientlight/node";
 import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent, safeStorage, shell } from "electron";
 import appIcon from "../../assets/app.ico?asset";
@@ -152,7 +153,11 @@ function registerIpc(controller: AppController, shortcuts: GlobalShortcuts, keys
   handle(CHANNELS.getState, () => controller.getState());
   handle(CHANNELS.discover, () => controller.discover());
   handle(CHANNELS.identify, (ip: unknown) => controller.identify(checkIp(ip)));
-  handle(CHANNELS.setBulbs, (ips: unknown) => controller.setBulbs(checkBulbList(ips)));
+  handle(CHANNELS.setBulbs, (ips: unknown, areas: unknown) => {
+    const bulbs = checkBulbList(ips);
+    const assignments = areas === undefined ? undefined : validateConfigFile({ bulbAreas: areas }, "WiZ bulb setup").bulbAreas;
+    return controller.setBulbs(bulbs, assignments);
+  });
   handle(CHANNELS.setBardi, (setup: unknown) => controller.setBardi(checkBardiSetup(setup)));
   handle(CHANNELS.findBardiIp, (deviceId: unknown) => findBardiIp(checkBardiDeviceId(deviceId)));
   handle(CHANNELS.getAiKeyStatus, keys.status, true);

@@ -1,16 +1,23 @@
 import {useEffect, useRef, useState} from 'react';
 import {Keyboard, Linking, NativeModules, Platform, View} from 'react-native';
-import {getPilotMessage, MAX_WIZ_BULBS, parseResponse, WIZ_PORT} from '@ambientlight/core';
-import {Action, colors, ControlInput, Text, ui} from './controlsUI';
+import {
+  type BulbAreas, getPilotMessage, MAX_WIZ_BULBS, parseResponse, type ScreenArea, SCREEN_AREA_LABELS,
+  SCREEN_QUADRANTS, selectedBulbAreas, WIZ_PORT,
+} from '@ambientlight/core';
+import {Action, colors, ControlInput, Tap, Text, ui} from './controlsUI';
 import {testBulb} from './testBulb';
 import {validHost} from './settings';
 
-export function ChooseBulbs({hosts, onUse, onBusy, diagnostics, restoreDiagnostics}: {
-  hosts: readonly string[]; onUse(hosts: readonly string[]): Promise<void>; onBusy(busy: boolean): void;
+export function ChooseBulbs({hosts, areas, onUse, onBusy, diagnostics, restoreDiagnostics}: {
+  hosts: readonly string[]; areas: BulbAreas | undefined;
+  onUse(hosts: readonly string[], areas: BulbAreas): Promise<void>; onBusy(busy: boolean): void;
   diagnostics(): void; restoreDiagnostics: boolean;
 }) {
   const [ip, setIp] = useState('');
   const [selected, setSelected] = useState(hosts);
+  const [assignments, setAssignments] = useState<BulbAreas>(() => ({...areas}));
+  const [areaBulb, setAreaBulb] = useState<string | null>(null);
+  const [identifyMessage, setIdentifyMessage] = useState('');
   const [addresses, setAddresses] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -21,10 +28,12 @@ export function ChooseBulbs({hosts, onUse, onBusy, diagnostics, restoreDiagnosti
   useEffect(() => {mounted.current = true; return () => {mounted.current = false;};}, []);
 
   const atLimit = selected.length >= MAX_WIZ_BULBS;
-  const changed = selected.length !== hosts.length || selected.some((host, i) => host !== hosts[i]);
+  const changed = selected.length !== hosts.length || selected.some((host, i) =>
+    host !== hosts[i] || (assignments[host] ?? 'full') !== (areas?.[host] ?? 'full'));
+  const activeArea = areaBulb ? assignments[areaBulb] ?? 'full' : 'full';
   const tv = Platform.isTV;
 
-  async function run(action: 'search' | 'test' | 'save') {
+  async function run(action: 'search' | 'test' | 'save' | 'identify') {
     if (ongoing.current) return;
     setError(''); setBlocked(false);
     const address = ip.trim();
@@ -45,7 +54,11 @@ export function ChooseBulbs({hosts, onUse, onBusy, diagnostics, restoreDiagnosti
         setIp('');
         setMessage(`${address} passed the test and was added to the selection.`);
       } else if (action === 'save') {
-        await onUse(selected);
+        await onUse(selected, selectedBulbAreas(assignments, selected));
+      } else if (action === 'identify') {
+        if (!areaBulb) return;
+        await testBulb(areaBulb, setIdentifyMessage);
+        setIdentifyMessage('Original bulb settings restored and verified.');
       } else {
         setMessage(tv ? 'Searching the local network…' : 'Searching this Wi-Fi…'); setAddresses([]);
         const replies: {address: string; message: string}[] = await NativeModules.BulbDiscovery.search(getPilotMessage(), WIZ_PORT);
@@ -64,20 +77,52 @@ export function ChooseBulbs({hosts, onUse, onBusy, diagnostics, restoreDiagnosti
       const detail = e instanceof Error ? e.message : String(e);
       const denied = /EPERM|EACCES|permission denied|operation not permitted/i.test(detail);
       setBlocked(denied);
-      setMessage(denied ? 'Local network access was denied. Check app permissions in Android settings and try again.' : detail);
+      const message = denied ? 'Local network access was denied. Check app permissions in Android settings and try again.' : detail;
+      if (action === 'identify') setIdentifyMessage(message);
+      else setMessage(message);
     } finally {
       ongoing.current = false;
       if (mounted.current) setBusy(false);
       onBusy(false);
     }
   }
+
+  function areaButton(area: ScreenArea) {
+    const applied = activeArea === area;
+    return <Tap key={area} label={SCREEN_AREA_LABELS[area]} selected={applied} disabled={busy}
+      style={[ui.action, {flex: 1, minHeight: 48}, applied && {backgroundColor: colors.cream}]} light={applied}
+      onPress={() => {if (areaBulb) setAssignments(current => ({...current, [areaBulb]: area}));}}>
+      <Text style={[ui.label, applied && {color: colors.ink}]}>{SCREEN_AREA_LABELS[area]}</Text>
+    </Tap>;
+  }
+
   return <View style={ui.stack}>
     <Text style={ui.text}>{tv ? 'Connect your TV and color WiZ bulbs to the same local network.'
       : 'Connect your phone and color WiZ bulbs to the same Wi-Fi.'}</Text>
     {selected.length > 0 && <View style={ui.stack}>
       <Text style={ui.label}>Selected bulbs</Text>
-      {selected.map(address => <Action title={`Remove ${address}`} key={address} disabled={busy}
-        onPress={() => {setSelected(current => current.filter(host => host !== address)); setMessage(''); setError('');}}/>)}
+      {selected.map(address => {
+        const area = SCREEN_AREA_LABELS[assignments[address] ?? 'full'];
+        return <Tap label={`Screen area for ${address}, ${area}`} key={address} disabled={busy}
+          selected={address === areaBulb} style={[ui.action, {justifyContent: 'space-between', flexWrap: 'wrap'}]}
+          onPress={() => {setIdentifyMessage(''); setAreaBulb(areaBulb === address ? null : address);}}>
+          <Text style={ui.label}>{address}</Text><Text style={ui.note}>{area}</Text>
+        </Tap>;
+      })}
+      {areaBulb && <View style={ui.card}>
+        <Text style={ui.label}>Screen area for {areaBulb}</Text>
+        <Action title="Identify" label={`Identify ${areaBulb}`} disabled={busy} onPress={() => void run('identify')}/>
+        {!!identifyMessage && <Text accessibilityLiveRegion="polite" style={ui.note}>{identifyMessage}</Text>}
+        <View style={[ui.stack, {backgroundColor: colors.bg, borderRadius: 12, padding: 6}]}>
+          <View style={[ui.row, {alignItems: 'stretch'}]}>{SCREEN_QUADRANTS.slice(0, 2).map(areaButton)}</View>
+          <View style={[ui.row, {alignItems: 'stretch'}]}>{SCREEN_QUADRANTS.slice(2).map(areaButton)}</View>
+        </View>
+        <View style={ui.row}>{areaButton('full')}</View>
+        <Action title={`Remove ${areaBulb}`} disabled={busy} onPress={() => {
+          setSelected(current => current.filter(host => host !== areaBulb));
+          setAreaBulb(null); setMessage(''); setError('');
+        }}/>
+      </View>}
     </View>}
     <Action title="Find bulbs" icon="bulb" disabled={busy || atLimit} restoreFocus={tv && !restoreDiagnostics}
       onPress={() => void run('search')}/>

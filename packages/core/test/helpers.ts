@@ -59,6 +59,23 @@ export function solidFrame(r: number, g: number, b: number, width = 4, height = 
   return { data, width, height, channels: 3 };
 }
 
+export const QUADRANT_COLORS = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 0, 255]] as const;
+
+export function quadrantFrame(
+  width: number, height: number, colors: readonly (readonly number[])[] = QUADRANT_COLORS, channels: 3 | 4 = 3,
+): PixelFrame {
+  const data = new Uint8Array(width * height * channels);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const area = (y >= Math.floor(height / 2) ? 2 : 0) + (x >= Math.floor(width / 2) ? 1 : 0);
+      const offset = (y * width + x) * channels;
+      data.set(colors[area]!, offset);
+      if (channels === 4) data[offset + 3] = 255;
+    }
+  }
+  return { data, width, height, channels };
+}
+
 /** Returns queued frames in order, then keeps repeating the last one. */
 export class FakeCapturer implements ScreenCapturer {
   calls = 0;

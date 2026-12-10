@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {AccessibilityInfo, BackHandler, Platform, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View} from 'react-native';
-import {type BulbPower, IdleBulbBrightness, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING, wizPower} from '@ambientlight/core';
+import {type BulbPower, IdleBulbBrightness, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING, SCREEN_AREA_LABELS, wizPower} from '@ambientlight/core';
 import {BulbBrightnessControl} from './BulbBrightnessControl';
 import {BulbPowerControl} from './BulbPowerControl';
 import {useCaptureControls} from './CaptureControls';
@@ -140,6 +140,8 @@ export default function App() {
   let footer: ReactNode;
   if (page === 'home') {
     const hosts = status.hosts.length ? status.hosts : settings.hosts;
+    const areas = hosts.map(host => settings.bulbAreas?.[host] ?? 'full');
+    const colorLabel = new Set(areas).size > 1 ? `Last sent color · ${SCREEN_AREA_LABELS[areas[0]!]}` : 'Last sent color';
     const hasBulbs = hosts.length > 0;
     title = !ready ? 'Opening controls…' : hasBulbs ? 'Sync controls' : 'Choose WiZ bulbs';
     const showHome = ready && hasBulbs;
@@ -179,7 +181,7 @@ export default function App() {
         enabled={controls.canAdjustBulbs()} changing={changingPower} onChange={setBulbPower}/>
       {running && <View style={ui.row}>
         <View style={{width: 16,height: 16,borderRadius: 8,backgroundColor: reduceMotion ? colors.muted : status.lastColor || colors.surface}}/>
-        <Text style={ui.note}>{reduceMotion ? 'Screen sync is running' : status.lastColor ? 'Last sent color' : 'Waiting for first color…'}</Text></View>}
+        <Text style={ui.note}>{reduceMotion ? 'Screen sync is running' : status.lastColor ? colorLabel : 'Waiting for first color…'}</Text></View>}
     </View>;
     const feedback = <>
       {!active && !!status.detail && <View style={ui.card}>
@@ -223,8 +225,9 @@ export default function App() {
     footer = <Action primary title="Done" icon="check" restoreFocus={tv} onPress={() => home('speed')}/>;
   } else if (page === 'bulb') {
     title = 'Choose bulbs';
-    content = <ChooseBulbs hosts={settings.hosts} onBusy={setBusy} restoreDiagnostics={returnFocus === 'diagnostics'} diagnostics={() => open('diagnostics')}
-      onUse={async hosts => {await save({hosts}); home('bulb');}}/>;
+    content = <ChooseBulbs hosts={settings.hosts} areas={settings.bulbAreas} onBusy={setBusy}
+      restoreDiagnostics={returnFocus === 'diagnostics'} diagnostics={() => open('diagnostics')}
+      onUse={async (hosts, bulbAreas) => {await save({hosts, bulbAreas}); home('bulb');}}/>;
   } else {
     title = 'Capture diagnostics';
     content = <><Text style={ui.text}>{notice || status.detail || 'Screen capture is idle.'}</Text>

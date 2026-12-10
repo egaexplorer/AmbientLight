@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type BulbAreas, type ScreenArea, SCREEN_AREA_LABELS, SCREEN_QUADRANTS, selectedBulbAreas } from "@ambientlight/core";
 import type { BardiSetup, BulbInfo } from "../../../shared/api";
 import { api } from "../api";
 import { Button, CloseIcon } from "../components/ui";
@@ -19,8 +20,9 @@ function mergeRows(found: BulbInfo[], configured: string[]): Row[] {
   return rows;
 }
 
-export function FindBulbsDialog({ configured, bardiIp, bardiDeviceId, syncing, onClose }: {
+export function FindBulbsDialog({ configured, areas, bardiIp, bardiDeviceId, syncing, onClose }: {
   configured: string[];
+  areas: BulbAreas | undefined;
   bardiIp: string | undefined;
   bardiDeviceId: string | undefined;
   syncing: boolean;
@@ -28,9 +30,12 @@ export function FindBulbsDialog({ configured, bardiIp, bardiDeviceId, syncing, o
 }) {
   const [rows, setRows] = useState<Row[]>(() => configured.map((ip) => ({ ip, silent: true })));
   const [selected, setSelected] = useState<Set<string>>(() => new Set(configured));
+  const [assignments, setAssignments] = useState<BulbAreas>(() => ({ ...areas }));
+  const [areaBulb, setAreaBulb] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [status, setStatus] = useState("");
-  const [blink, setBlink] = useState<Record<string, string>>({});
+  const [identifying, setIdentifying] = useState<string | null>(null);
+  const [identifyMessage, setIdentifyMessage] = useState("");
   const [manual, setManual] = useState("");
   const [manualError, setManualError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -71,12 +76,14 @@ export function FindBulbsDialog({ configured, bardiIp, bardiDeviceId, syncing, o
   }, [onClose]);
 
   async function identify(ip: string) {
-    setBlink((b) => ({ ...b, [ip]: "Blinking…" }));
+    setIdentifying(ip);
+    setIdentifyMessage(`Identifying ${ip}…`);
     const outcome = await api.identify(ip).catch((error: unknown) => ({
       ok: false,
       message: error instanceof Error ? error.message : String(error),
     }));
-    setBlink((b) => ({ ...b, [ip]: outcome.ok ? (outcome.message ?? "Blinked") : (outcome.message ?? "No answer") }));
+    setIdentifyMessage(outcome.message ?? (outcome.ok ? `${ip} blinked.` : `No answer from ${ip}.`));
+    setIdentifying(null);
   }
 
   function toggle(ip: string) {
@@ -104,7 +111,8 @@ export function FindBulbsDialog({ configured, bardiIp, bardiDeviceId, syncing, o
   async function save() {
     setSaving(true);
     try {
-      await api.setBulbs(rows.map((r) => r.ip).filter((ip) => selected.has(ip)));
+      const ips = rows.filter(({ ip }) => selected.has(ip)).map(({ ip }) => ip);
+      await api.setBulbs(ips, selectedBulbAreas(assignments, ips));
       onClose();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
@@ -160,6 +168,12 @@ export function FindBulbsDialog({ configured, bardiIp, bardiDeviceId, syncing, o
 
   const count = rows.filter((r) => selected.has(r.ip)).length;
   const noneFound = !searching && rows.every((r) => r.silent);
+  const editingArea = areaBulb && selected.has(areaBulb) ? areaBulb : null;
+  const activeArea = editingArea ? assignments[editingArea] ?? "full" : "full";
+
+  function chooseArea(area: ScreenArea) {
+    if (editingArea) setAssignments((current) => ({ ...current, [editingArea]: area }));
+  }
 
   return (
     <div className="fixed inset-0 flex items-start justify-center overflow-y-auto bg-[rgba(5,5,6,0.72)] px-4 py-14">
@@ -214,13 +228,23 @@ export function FindBulbsDialog({ configured, bardiIp, bardiDeviceId, syncing, o
                         />
                       </label>
                     </td>
-                    <td className="px-3 py-1.5 font-semibold tabular-nums">{row.ip}</td>
+                    <td className="px-3 py-1.5 font-semibold tabular-nums">
+                      {row.ip}
+                      {selected.has(row.ip) && <button type="button" aria-expanded={editingArea === row.ip}
+                        aria-controls={editingArea === row.ip ? "screen-area-picker" : undefined}
+                        aria-label={`Screen area for ${row.ip}, ${SCREEN_AREA_LABELS[assignments[row.ip] ?? "full"]}`}
+                        onClick={() => setAreaBulb(editingArea === row.ip ? null : row.ip)}
+                        className="block min-h-8 cursor-pointer whitespace-nowrap rounded text-xs text-soft underline underline-offset-4">
+                        {SCREEN_AREA_LABELS[assignments[row.ip] ?? "full"]}
+                      </button>}
+                    </td>
                     <td className="px-3 py-1.5 tabular-nums text-soft">{macText(row.mac)}</td>
                     <td className="px-3 py-1.5 text-soft">{row.silent ? "Not answering" : row.on ? "On" : "Off"}</td>
                     <td className="px-3 py-1.5 text-soft">{row.rssi !== undefined ? `${row.rssi} dBm` : "—"}</td>
                     <td className="px-3 py-1.5 text-right">
-                      <Button onClick={() => void identify(row.ip)} disabled={blink[row.ip] === "Blinking…"} className="min-h-10 px-3.5 text-[13px]">
-                        {blink[row.ip] ?? "Blink"}
+                      <Button onClick={() => void identify(row.ip)} disabled={!!identifying || saving || (syncing && configured.includes(row.ip))}
+                        aria-label={`Identify ${row.ip}`} className="min-h-10 px-3.5 text-[13px]">
+                        {identifying === row.ip ? "Blinking…" : "Identify"}
                       </Button>
                     </td>
                   </tr>
@@ -228,6 +252,23 @@ export function FindBulbsDialog({ configured, bardiIp, bardiDeviceId, syncing, o
               </tbody>
             </table>
           </div>
+        )}
+
+        {identifyMessage && <p role="status" className="m-0 text-[13px] text-soft">{identifyMessage}</p>}
+        {editingArea && (
+          <fieldset id="screen-area-picker" className="m-0 flex min-w-0 flex-col gap-2.5 rounded-xl border border-line px-4 pb-4">
+            <legend className="px-1 text-sm font-semibold">Screen area for {editingArea}</legend>
+            <div className="grid grid-cols-2 gap-1.5 rounded-[10px] border border-control-line bg-field p-1.5">
+              {SCREEN_QUADRANTS.map((area) => (
+                <Button key={area} variant={activeArea === area ? "primary" : "secondary"}
+                  aria-pressed={activeArea === area} disabled={saving} onClick={() => chooseArea(area)}>
+                  {SCREEN_AREA_LABELS[area]}
+                </Button>
+              ))}
+            </div>
+            <Button className="self-start" variant={activeArea === "full" ? "primary" : "secondary"}
+              aria-pressed={activeArea === "full"} disabled={saving} onClick={() => chooseArea("full")}>Full screen</Button>
+          </fieldset>
         )}
 
         {noneFound && (
@@ -298,7 +339,7 @@ export function FindBulbsDialog({ configured, bardiIp, bardiDeviceId, syncing, o
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={() => void save()} disabled={saving || savingBardi || findingBardi}>
+          <Button variant="primary" onClick={() => void save()} disabled={saving || savingBardi || findingBardi || !!identifying}>
             {count === 1 ? "Use 1 WiZ bulb" : `Use ${count} WiZ bulbs`}
           </Button>
         </footer>

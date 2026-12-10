@@ -102,7 +102,15 @@ The Android headless task and Windows controller tests use four simulated WiZ ad
 
 On December 8, 2026, `npm run check` passed 301 tests. `npm run android:typecheck` and Gradle `:app:testDebugUnitTest` and `:app:assembleRelease` passed. The Android 1.6.4 APK (build 11) passed signature verification. The copy on Drive matches the local SHA-256 `69544e594dbbfd2f0a385d7d31a8eb9f41837068e8202cdbb65e32c565ccc5a6`. [Android test APK](PROJECT_GUIDE.md#project-files-on-google-drive)
 
-For physical acceptance, record four WiZ addresses and each bulb’s starting state using the procedure above. Run Windows and Android separately. Select four bulbs, restart the app to confirm the selection persisted, then share a changing screen and check all four lights. Stop and compare each bulb’s readback with its own starting state. On Android, repeat with playback in another app and Stop from the notification. Record physical results separately from the simulated tests.
+The area tests also use four distinct colors to verify routing through the Windows controller and Android headless task. They cover settings reload, changing a single quadrant, shared assignments, full-frame output, odd frame sizes, rotation, independent keep-alives, and individual restoration.
+
+For physical acceptance, record four WiZ addresses and each bulb’s starting state using the procedure above. Run Windows and Android separately. Save four assignments, reopen setup to check them, and sync a four-color pattern. Swap two colors, check all four bulbs again, then Stop and compare each readback with its own starting state. On Android, show the pattern in another app and stop from the notification.
+
+### Screen-area acceptance on December 10, 2026
+
+- Windows discovery received replies from four powered-on WiZ bulbs at `192.168.31.25`, `192.168.31.88`, `192.168.31.175`, and `192.168.31.236`. A Windows GDI run in an isolated app profile matched the expected RGB readback at all four addresses before and after exchanging two corner colors. Stop restored all four starting states by readback. The Windows picker kept the saved area on Cancel and applied the new area on Save.
+- The Android API 37 Pixel Tablet emulator found no bulbs by broadcast. All four passed **Test and add bulb** by IP. **Identify** changed the selected bulb and verified its restoration. The four assignments survived reinstall and restart. With the release APK sharing the entire screen, a separate full-screen app changed two corners in place. Both patterns matched at all four addresses. The service reported 9.90 FPS at 96 × 60 in the short run. Notification Stop ended capture and all four bulbs reported their own starting states.
+- `npm run check` passed 320 tests. Android type-checking, Gradle `:app:testDebugUnitTest`, and `:app:assembleRelease` passed. The local Android test APK SHA-256 is `D7CC172DAC0398677A05128C8CC692EC59449703888673B3881583A65F5C3F98`.
 
 ## Brightness while idle
 
