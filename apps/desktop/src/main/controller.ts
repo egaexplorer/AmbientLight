@@ -1,5 +1,7 @@
 import {
+  activeBulbAreas,
   type BulbAreas,
+  type BulbLayoutSettings,
   type BulbPower,
   discoverBulbs,
   FILM_LOOKS,
@@ -111,6 +113,8 @@ export class AppController {
     return {
       bulbs: [...this.config.bulbs],
       ...(this.config.bulbAreas ? { bulbAreas: { ...this.config.bulbAreas } } : {}),
+      ...(this.config.bulbHalfAreas ? { bulbHalfAreas: { ...this.config.bulbHalfAreas } } : {}),
+      screenLayout: this.config.screenLayout ?? "corners",
       ...(bardiIp ? { bardiIp } : {}),
       ...(bardiDeviceId ? { bardiDeviceId } : {}),
       sync: this.starting && (!this.session || this.session.state === "idle") ? "starting" : this.session?.state ?? "idle",
@@ -167,7 +171,11 @@ export class AppController {
   }
 
   /** Saves the bulb list. While syncing, the old bulbs are restored and the new ones take over. */
-  async setBulbs(ips: string[], areas = this.config.bulbAreas): Promise<AppState> {
+  async setBulbs(
+    ips: string[],
+    areas: BulbAreas | undefined = this.config.bulbAreas,
+    layout: Omit<BulbLayoutSettings, "bulbAreas"> = this.config,
+  ): Promise<AppState> {
     if (this.savingBardi) throw new UserError("Wait until the BARDI setup finishes.");
     if (this.changingBulbs) throw new UserError("Wait until the WiZ bulb selection is saved.");
     if (this.identifying || this.closing) throw new UserError("Wait until the current bulb action finishes.");
@@ -178,7 +186,10 @@ export class AppController {
       await this.finishIdleBulbChanges();
       if (wasRunning) await this.stopSync();
       const bulbAreas: BulbAreas = selectedBulbAreas(areas, ips);
-      this.config = this.platform.saveConfig({ ...this.config, bulbs: [...ips], bulbAreas });
+      const bulbHalfAreas = selectedBulbAreas(layout.bulbHalfAreas, ips, "halves");
+      this.config = this.platform.saveConfig({
+        ...this.config, bulbs: [...ips], screenLayout: layout.screenLayout ?? "corners", bulbAreas, bulbHalfAreas,
+      });
     } finally {
       this.changingBulbs = false;
     }
@@ -388,7 +399,7 @@ export class AppController {
         {
           capturer: this.capturer,
           lights,
-          bulbAreas: this.config.bulbAreas,
+          bulbAreas: activeBulbAreas(this.config),
           sync: this.syncOptions(),
           restoreOnExit: this.config.restoreOnExit,
         },

@@ -204,8 +204,9 @@ The Android TV preview runs in parallel with phone acceptance. See the [Android 
 
 ### Backlog: bulb controls and title search
 
-- [x] **Assign WiZ bulbs to screen areas on Windows and Android.** The bulb picker shows a 2×2 screen diagram
-      with identification and a full-screen default. Each assigned area has its own color history and resend timing.
+- [x] **Assign WiZ bulbs to screen areas on Windows and Android.** The bulb picker supports **Two halves**
+      and **Four corners** with separate saved assignments and a full-screen default. The sampler shares pixel work
+      across overlapping areas, and each area has its own color history and resend timing.
       [Four-bulb test record](ANDROID_TEST_PLAN.md#four-bulb-sync)
 
 - [x] **Manual bulb power on Home.** Turn saved bulbs on or off together or individually while sync is idle.

@@ -41,7 +41,7 @@ export function App() {
       <main className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-8 py-7">
         <Home state={state} frame={frame} onFindBulbs={() => setFindingBulbs(true)} onShortcuts={() => setShowingKeys(true)} />
       </main>
-      {findingBulbs && state && <FindBulbsDialog configured={state.bulbs} areas={state.bulbAreas} bardiIp={state.bardiIp} bardiDeviceId={state.bardiDeviceId} syncing={state.sync !== "idle"} onClose={() => setFindingBulbs(false)} />}
+      {findingBulbs && state && <FindBulbsDialog configured={state.bulbs} layoutSettings={state} bardiIp={state.bardiIp} bardiDeviceId={state.bardiDeviceId} syncing={state.sync !== "idle"} onClose={() => setFindingBulbs(false)} />}
       {showingKeys && <ShortcutsDialog onClose={() => setShowingKeys(false)} />}
     </div>
   );

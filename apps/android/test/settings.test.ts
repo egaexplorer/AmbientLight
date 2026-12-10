@@ -54,12 +54,19 @@ it('loads four selected bulbs and keeps valid unique addresses within the select
   assert.deepEqual(readSettings(JSON.stringify({...defaults, host: hosts[0]})).settings.hosts, []);
 });
 
-it('loads only valid quadrant assignments for selected bulbs', () => {
+it('reloads the active layout and keeps only valid assignments for both layouts', () => {
   const hosts = ['192.168.1.40', '192.168.1.41', '192.168.1.42'];
-  const stored = {...defaults, hosts, bulbAreas: {
+  const stored = {...defaults, hosts, screenLayout: 'halves', bulbAreas: {
     [hosts[0]!]: 'bottom-right', [hosts[1]!]: 'full', [hosts[2]!]: 'middle', '192.168.1.99': 'top-left',
+  }, bulbHalfAreas: {
+    [hosts[0]!]: 'left', [hosts[1]!]: 'bottom-left', [hosts[2]!]: 'right', '192.168.1.99': 'left',
   }};
-  assert.deepEqual(readSettings(JSON.stringify(stored)).settings.bulbAreas, {[hosts[0]!]: 'bottom-right'});
+  const saved = readSettings(JSON.stringify(stored)).settings;
+  assert.equal(saved.screenLayout, 'halves');
+  assert.deepEqual(saved.bulbAreas, {[hosts[0]!]: 'bottom-right'});
+  assert.deepEqual(saved.bulbHalfAreas, {[hosts[0]!]: 'left', [hosts[2]!]: 'right'});
+  const corners = readSettings(JSON.stringify({...saved, screenLayout: 'corners'})).settings;
+  assert.deepEqual(corners, {...saved, screenLayout: 'corners'});
 });
 
 it('matches Windows brightness scaling for Horror and No look', () => {

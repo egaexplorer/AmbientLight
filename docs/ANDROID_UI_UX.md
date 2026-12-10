@@ -38,7 +38,7 @@ In Preview, show the matched title, genres, source and recommendation. Keep the 
 
 ## Setup and sync
 
-Home owns sync and tuning. **Choose bulbs** opens a full-height selection view with room for the keyboard, search results and large text. Tap a selected address to identify the bulb, choose one of the four corners or **Full screen**, or remove the bulb. **Use _N_ WiZ bulbs** saves the selection and assignments together. Android Back discards the draft and returns to Home. Leaving Home during sync keeps the foreground service running. Opening its notification returns to the active controls.
+Home owns sync and tuning. **Choose bulbs** opens a full-height selection view with room for the keyboard, search results and large text. Choose **Two halves** or **Four corners**, then tap a selected address to identify the bulb, choose an area or **Full screen**, or remove it. **Use _N_ WiZ bulbs** saves the active layout and both sets of assignments with the bulb selection. Android Back discards the draft and returns to Home. Leaving Home during sync keeps the foreground service running. Opening its notification returns to the active controls.
 
 ```text
 Home · running                      Choose bulbs · selection

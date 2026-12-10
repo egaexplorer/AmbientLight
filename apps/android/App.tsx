@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {AccessibilityInfo, BackHandler, Platform, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View} from 'react-native';
-import {type BulbPower, IdleBulbBrightness, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING, SCREEN_AREA_LABELS, wizPower} from '@ambientlight/core';
+import {activeBulbAreas, type BulbPower, IdleBulbBrightness, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING, SCREEN_AREA_LABELS, wizPower} from '@ambientlight/core';
 import {BulbBrightnessControl} from './BulbBrightnessControl';
 import {BulbPowerControl} from './BulbPowerControl';
 import {useCaptureControls} from './CaptureControls';
@@ -140,7 +140,8 @@ export default function App() {
   let footer: ReactNode;
   if (page === 'home') {
     const hosts = status.hosts.length ? status.hosts : settings.hosts;
-    const areas = hosts.map(host => settings.bulbAreas?.[host] ?? 'full');
+    const assignments = activeBulbAreas(settings);
+    const areas = hosts.map(host => assignments?.[host] ?? 'full');
     const colorLabel = new Set(areas).size > 1 ? `Last sent color · ${SCREEN_AREA_LABELS[areas[0]!]}` : 'Last sent color';
     const hasBulbs = hosts.length > 0;
     title = !ready ? 'Opening controls…' : hasBulbs ? 'Sync controls' : 'Choose WiZ bulbs';
@@ -225,9 +226,9 @@ export default function App() {
     footer = <Action primary title="Done" icon="check" restoreFocus={tv} onPress={() => home('speed')}/>;
   } else if (page === 'bulb') {
     title = 'Choose bulbs';
-    content = <ChooseBulbs hosts={settings.hosts} areas={settings.bulbAreas} onBusy={setBusy}
+    content = <ChooseBulbs hosts={settings.hosts} layoutSettings={settings} onBusy={setBusy}
       restoreDiagnostics={returnFocus === 'diagnostics'} diagnostics={() => open('diagnostics')}
-      onUse={async (hosts, bulbAreas) => {await save({hosts, bulbAreas}); home('bulb');}}/>;
+      onUse={async (hosts, layout) => {await save({...layout, hosts}); home('bulb');}}/>;
   } else {
     title = 'Capture diagnostics';
     content = <><Text style={ui.text}>{notice || status.detail || 'Screen capture is idle.'}</Text>

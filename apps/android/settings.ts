@@ -1,7 +1,7 @@
 import {
   applyLook, applyPace, DEFAULT_CALIBRATION, DEFAULT_SYNC_OPTIONS, DESIGN_BRIGHTNESS, FILM_LOOKS, GAME_LOOKS,
   MAX_BRIGHTNESS_SETTING, MAX_WIZ_BULBS, migrateBrightnessSetting, MIN_BRIGHTNESS_SETTING, tuneLook, scaleBrightness,
-  selectedBulbAreas, type BulbAreas, type GameLookName, type LookName, type FilmLook, type GamePace,
+  selectedBulbAreas, type BulbLayoutSettings, type GameLookName, type LookName, type FilmLook, type GamePace,
 } from '@ambientlight/core';
 
 import {readMatch, type TitleMatch} from './titleLooks';
@@ -9,8 +9,8 @@ import {readMatch, type TitleMatch} from './titleLooks';
 export type Group = 'film' | 'game';
 export type LookId = 'none' | `film:${LookName}` | `game:${GameLookName}`;
 const SETTINGS_VERSION = 3;
-export type Settings = {
-  version: number; hosts: readonly string[]; bulbAreas?: BulbAreas; brightness: number; response: number;
+export type Settings = BulbLayoutSettings & {
+  version: number; hosts: readonly string[]; brightness: number; response: number;
   look: LookId; titleMatch?: TitleMatch | undefined;
 };
 export const defaults: Settings = {version: SETTINGS_VERSION, hosts: [], brightness: DESIGN_BRIGHTNESS, response: 70, look: 'none'};
@@ -83,7 +83,10 @@ export function readSettings(stored: string | null): {settings: Settings; needsM
     look: typeof raw.look === 'string' && definition(raw.look) ? raw.look : 'none',
   };
   const areas = selectedBulbAreas(raw.bulbAreas, settings.hosts);
+  const halfAreas = selectedBulbAreas(raw.bulbHalfAreas, settings.hosts, 'halves');
   if (Object.keys(areas).length) settings.bulbAreas = areas;
+  if (Object.keys(halfAreas).length) settings.bulbHalfAreas = halfAreas;
+  if (raw.screenLayout === 'halves' || raw.screenLayout === 'corners') settings.screenLayout = raw.screenLayout;
   if (oldBrightness && brightness !== undefined) {
     settings.brightness = legacyCeiling ? migrateBrightness(settings) : migrateBrightnessSetting(brightness);
   }

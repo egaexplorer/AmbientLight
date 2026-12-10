@@ -1,7 +1,7 @@
 // The contract between the main process and the renderer. Types only, plus the channel names: the renderer reaches the
 // main process through `window.ambient` (src/preload), never through Node.js.
 import type { BulbBrightness, BulbPower, FilmSeriesKind, FilmSeriesSuggestion, GameLookName, LookName, LookTuning, SessionState, TitleKind } from "@ambientlight/core";
-import type { BulbAreas, ScreenArea } from "@ambientlight/core";
+import type { BulbAreas, BulbLayoutSettings, ScreenArea } from "@ambientlight/core";
 
 export type { TitleKind } from "@ambientlight/core";
 
@@ -39,10 +39,9 @@ export interface BulbInfo {
   on?: boolean;
 }
 
-export interface AppState {
+export interface AppState extends BulbLayoutSettings {
   /** Configured WiZ bulb IPs. */
   bulbs: string[];
-  bulbAreas?: BulbAreas;
   bardiIp?: string;
   bardiDeviceId?: string;
   sync: SessionState;
@@ -155,7 +154,7 @@ export interface AmbientApi {
   getState(): Promise<AppState>;
   discover(): Promise<DiscoverResult>;
   identify(ip: string): Promise<IdentifyOutcome>;
-  setBulbs(ips: string[], areas?: BulbAreas): Promise<AppState>;
+  setBulbs(ips: string[], areas?: BulbAreas, layout?: Omit<BulbLayoutSettings, "bulbAreas">): Promise<AppState>;
   setBardi(setup: BardiSetup | null): Promise<AppState>;
   findBardiIp(deviceId: string): Promise<string | null>;
   getAiKeyStatus(): Promise<AiKeyStatus>;

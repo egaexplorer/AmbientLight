@@ -92,16 +92,23 @@ const setPilots = (socket: FakeSocket) =>
   socket.sent.map((d) => JSON.parse(d.message) as { method: string; params: Record<string, unknown> }).filter((m) => m.method === "setPilot");
 
 describe("AppController", () => {
-  for (const assigned of [false, true]) it(`reloads four WiZ bulbs, sends ${assigned ? "each its assigned area" : "each the full screen"}, and restores each on stop`, async () => {
+  for (const mode of ["full", "corners", "halves"] as const) it(`reloads four WiZ bulbs in ${mode} sync and restores each on stop`, async () => {
     const initial = setup({ bulbs: [], fps: 1 });
     const addresses = [BULB, "192.168.1.51", "192.168.1.52", "192.168.1.53"];
-    const bulbAreas = assigned ? Object.fromEntries(addresses.map((ip, index) => [ip, SCREEN_QUADRANTS[index]!])) : {};
-    assert.deepEqual((await initial.controller.setBulbs(checkBulbList(addresses), bulbAreas)).bulbs, addresses);
+    const bulbAreas = mode === "full" ? {} : Object.fromEntries(addresses.map((ip, index) => [ip, SCREEN_QUADRANTS[index]!]));
+    const bulbHalfAreas = mode === "halves" ? { [addresses[0]!]: "left", [addresses[1]!]: "right", [addresses[2]!]: "left" } as const : {};
+    const screenLayout = mode === "halves" ? "halves" : "corners";
+    assert.deepEqual((await initial.controller.setBulbs(checkBulbList(addresses), bulbAreas, { screenLayout, bulbHalfAreas })).bulbs, addresses);
     const saved = JSON.stringify(toConfigFile(initial.saved.at(-1)!));
     const { controller, platform, frames } = setup(applyConfigFile(validateConfigFile(JSON.parse(saved), "four bulbs")));
-    assert.deepEqual(controller.getState().bulbs, addresses);
-    assert.deepEqual(controller.getState().bulbAreas ?? {}, bulbAreas);
-    const capturer = new FakeCapturer(assigned ? quadrantFrame(7, 5) : solidFrame(255, 0, 0));
+    const loaded = controller.getState();
+    assert.deepEqual(loaded.bulbs, addresses);
+    assert.deepEqual(loaded.bulbAreas ?? {}, bulbAreas);
+    assert.deepEqual(loaded.bulbHalfAreas ?? {}, bulbHalfAreas);
+    assert.equal(loaded.screenLayout, screenLayout);
+    const palette = [QUADRANT_COLORS[0], QUADRANT_COLORS[1], QUADRANT_COLORS[0], QUADRANT_COLORS[1]];
+    const capturer = new FakeCapturer(mode === "full" ? solidFrame(255, 0, 0) :
+      quadrantFrame(7, 5, mode === "halves" ? palette : QUADRANT_COLORS));
     platform.createCapturer = () => capturer;
 
     const originals = new Map(addresses.map((address, index) => [address, { state: true, temp: 2700 + index * 500, dimming: 60 + index }]));
@@ -128,11 +135,24 @@ describe("AppController", () => {
       colors.push(commands[0]!.params);
       assert.deepEqual(commands.at(-1)?.params, originals.get(address));
     }
-    assert.equal(frames[0]?.area, assigned ? "top-left" : undefined);
-    assert.deepEqual(colors.map(({ r, g, b }) => [r, g, b]), assigned ? QUADRANT_COLORS : addresses.map(() => QUADRANT_COLORS[0]));
+    assert.equal(frames[0]?.area, mode === "halves" ? "left" : mode === "corners" ? "top-left" : undefined);
+    const rgb = colors.map(({ r, g, b }) => [r, g, b]);
+    if (mode === "halves") {
+      assert.deepEqual(rgb.slice(0, 3), palette.slice(0, 3));
+      assert.ok(colors[3]!.g! > colors[3]!.r!);
+      assert.notDeepEqual(colors[3], colors[1]);
+      const switched = await controller.setBulbs(addresses, loaded.bulbAreas, { screenLayout: "corners", bulbHalfAreas });
+      assert.equal(switched.screenLayout, "corners");
+      assert.deepEqual(switched.bulbAreas, bulbAreas);
+      assert.deepEqual(switched.bulbHalfAreas, bulbHalfAreas);
+    } else {
+      assert.deepEqual(rgb, mode === "corners" ? QUADRANT_COLORS : addresses.map(() => QUADRANT_COLORS[0]));
+    }
     assert.equal(capturer.calls, 1);
-    assert.deepEqual((await controller.setBulbs(addresses.slice(1))).bulbAreas, assigned
-      ? Object.fromEntries(addresses.slice(1).map((ip, index) => [ip, SCREEN_QUADRANTS[index + 1]!])) : {});
+    const removed = await controller.setBulbs(addresses.slice(1));
+    assert.equal(removed.bulbAreas?.[addresses[0]!], undefined);
+    assert.equal(removed.bulbHalfAreas?.[addresses[0]!], undefined);
+    if (mode === "halves") assert.equal(removed.bulbHalfAreas?.[addresses[1]!], "right");
   });
 
   it("syncs, streams frame views, and restores the bulb on stop", async () => {

@@ -129,8 +129,9 @@ npm run desktop
 If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/DEVELOPMENT.md#the-desktop-app).
 
 - **Find bulbs** searches for WiZ like `npm run discover`. Select the bulbs you want to sync, or add them by IP.
-  Use **Identify** to see which bulb flashes. To assign a corner, open the area shown below its IP, choose a
-  corner from the screen diagram, then select **Use _N_ WiZ bulbs** to save. **Full screen** is the default.
+  Choose **Two halves** or **Four corners** under **Screen layout**. Use **Identify** to locate each bulb, then
+  open the area below its IP and assign a side, corner, or **Full screen**. Select **Use _N_ WiZ bulbs** to save.
+  Each layout remembers its own assignments, and a bulb without an assignment follows the full screen.
   On Android, open the **WiZ bulbs** card and tap the bulb’s address to find the same area controls.
 - **Start sync** captures with the same GDI helper as the CLI. WiZ matched `npm run sync` at 20 FPS and the
   color from `npm run once` for the same picture. BARDI sends up to five updates per second on its own connection.
