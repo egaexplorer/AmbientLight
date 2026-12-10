@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type ComponentRef, type ReactNode} from 'react';
-import {AccessibilityInfo, findNodeHandle, Image, Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View,
-  type AccessibilityState, type StyleProp, type TextProps, type ViewStyle} from 'react-native';
+import {AccessibilityInfo, findNodeHandle, Image, NativeModules, Platform, Pressable, StyleSheet, Text as NativeText, TextInput, useWindowDimensions, View,
+  type AccessibilityState, type StyleProp, type TextInputProps, type TextProps, type ViewStyle} from 'react-native';
 
 const art = {
   back: require('./art/back.png'),
@@ -38,6 +38,14 @@ export function useControlScale() {
   const {width, height, fontScale} = useWindowDimensions();
   return width > height && width / Math.max(fontScale, 1) >= 720 ? Math.min(1.65, Math.max(1, width / 920)) : 1;
 }
+
+export function ControlInput({style, ...props}: TextInputProps) {
+  const [focused, setFocused] = useState(false);
+  const scale = useControlScale();
+  return <TextInput {...props} placeholderTextColor={colors.muted}
+    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+    style={[ui.input, style, Platform.isTV && {fontSize: 16 * scale}, focused && ui.focus]}/>;
+}
 export function Text(props: TextProps) {
   const scale = useControlScale();
   const size = StyleSheet.flatten(props.style)?.fontSize ?? 14;
@@ -50,35 +58,49 @@ export function Icon({name, tint = colors.text, size = 22}: {name: SymbolName; t
 
 type TapProps = {
   label: string; onPress(): void; children: ReactNode; style?: StyleProp<ViewStyle>;
-  disabled?: boolean; selected?: boolean; restoreFocus?: boolean;
+  disabled?: boolean; selected?: boolean; restoreFocus?: boolean; light?: boolean;
 };
-export function Tap({label, onPress, children, style, disabled, selected, restoreFocus}: TapProps) {
+export function Tap({label, onPress, children, style, disabled, selected, restoreFocus, light}: TapProps) {
   const [focused, setFocused] = useState(false);
   const ref = useRef<ComponentRef<typeof View>>(null);
+  const restored = useRef(false);
   useEffect(() => {
-    if (!restoreFocus) return;
+    if (!restoreFocus) {
+      restored.current = false;
+      return;
+    }
+    if (disabled || restored.current) return;
     const frame = requestAnimationFrame(() => {
-      ref.current?.focus();
+      restored.current = true;
       const tag = findNodeHandle(ref.current);
-      if (tag) AccessibilityInfo.setAccessibilityFocus(tag);
+      if (tag && Platform.isTV) {
+        NativeModules.TvControls.focus(tag);
+      } else {
+        ref.current?.focus();
+        if (tag) AccessibilityInfo.setAccessibilityFocus(tag);
+      }
     });
     return () => cancelAnimationFrame(frame);
-  }, [restoreFocus]);
+  }, [restoreFocus, disabled]);
   const state: AccessibilityState = {disabled: !!disabled};
   if (selected !== undefined) state.selected = selected;
+  const tv = Platform.isTV;
   return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label} accessibilityState={state}
-    disabled={disabled} focusable={!disabled} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-    onPress={onPress} style={({pressed}) => [ui.tap, style, focused && ui.focus, (pressed || disabled) && {opacity: disabled ? 0.5 : 0.8}]}>
+    disabled={disabled} focusable={!disabled || (tv && focused)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+    onPress={onPress} style={({pressed}) => [ui.tap, style, tv && ui.tvTap,
+      (pressed || disabled) && {opacity: disabled && !(tv && focused) ? 0.5 : pressed ? 0.8 : 1},
+      focused && (tv && light ? ui.focusLight : ui.focus)]}>
     {children}
   </Pressable>;
 }
 
-export function Action({title, icon, onPress, disabled, primary = false}: {
-  title: string; icon?: SymbolName; onPress(): void; disabled?: boolean; primary?: boolean;
+export function Action({title, icon, onPress, disabled, primary = false, restoreFocus}: {
+  title: string; icon?: SymbolName; onPress(): void; disabled?: boolean; primary?: boolean; restoreFocus?: boolean;
 }) {
   const tint = primary ? colors.ink : colors.text;
   const scale = useControlScale();
-  return <Tap label={title} onPress={onPress} disabled={disabled} style={[ui.action, {minHeight: 50 * scale}, primary && {backgroundColor: colors.cream}]}>
+  return <Tap label={title} onPress={onPress} disabled={disabled} restoreFocus={restoreFocus} light={primary}
+    style={[ui.action, {minHeight: 50 * scale}, primary && {backgroundColor: colors.cream}]}>
     {icon && <Icon name={icon} tint={tint}/>}<Text style={[ui.label, {color: tint}]}>{title}</Text>
   </Tap>;
 }
@@ -110,14 +132,14 @@ export function Stepper({title, icon, value, valueText, min, max = 100, step, on
     <View style={ui.row}><Icon name={icon} tint={ink}/>
       <Text style={[ui.label, {color: ink}]}>{title}</Text></View>
     <View style={[ui.row, {justifyContent: 'space-between'}]}>
-      <Tap label={`Lower ${title.toLowerCase()}`} onPress={() => change(-step)} disabled={disabled || value <= min} style={ui.round}>
+      <Tap label={`Lower ${title.toLowerCase()}`} onPress={() => change(-step)} disabled={disabled || value <= min} style={ui.round} light={!quiet}>
         <Text style={[ui.symbol, {color: ink}]}>−</Text></Tap>
       <Text accessible accessibilityRole="adjustable" accessibilityLabel={title}
         accessibilityValue={{min, max, now: value, text: valueText === '—' ? 'Unavailable' : valueText ?? value + '%'}} accessibilityState={{disabled}}
         accessibilityActions={[{name: 'increment'}, {name: 'decrement'}]}
         onAccessibilityAction={e => {if (!disabled) change(e.nativeEvent.actionName === 'increment' ? step : -step);}}
         style={[ui.value, {color: ink}]}>{draft === null && valueText ? valueText : shown + '%'}</Text>
-      <Tap label={`Raise ${title.toLowerCase()}`} onPress={() => change(step)} disabled={disabled || value >= max} style={ui.round}>
+      <Tap label={`Raise ${title.toLowerCase()}`} onPress={() => change(step)} disabled={disabled || value >= max} style={ui.round} light={!quiet}>
         <Text style={[ui.symbol, {color: ink}]}>+</Text></Tap>
     </View>
     <View accessible={false} importantForAccessibility="no-hide-descendants"
@@ -133,7 +155,7 @@ export function Stepper({title, icon, value, valueText, min, max = 100, step, on
         if (!disabled && next !== (onDrag ? previous : value)) onChange(next);
       }}
       onResponderTerminate={() => {lastDrag.current = null; setDraft(null);}}
-      style={{height: 48, justifyContent: 'center', marginHorizontal: 8}}>
+      style={{height: Platform.isTV ? 18 : 48, justifyContent: 'center', marginHorizontal: 8}}>
       <View pointerEvents="none" style={{height: 4, borderRadius: 2, backgroundColor: '#888780'}}>
         <View style={{height: 4, width: `${progress}%`, backgroundColor: ink}}/>
         <View style={{width: 18, height: 18, borderRadius: 9, backgroundColor: ink, position: 'absolute',
@@ -150,7 +172,10 @@ export const ui = StyleSheet.create({
   row: {flexDirection: 'row', alignItems: 'center', gap: 9}, stack: {gap: 10},
   card: {backgroundColor: colors.surface, padding: 16, borderRadius: 20, gap: 9},
   tap: {minHeight: 48, borderWidth: 2, borderColor: 'transparent', borderRadius: 16},
-  focus: {borderColor: '#88cce5'}, action: {backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 10,
+  tvTap: {borderWidth: 3}, focus: {borderColor: '#88cce5'}, focusLight: {borderColor: '#1a5070'},
+  input: {color: colors.text, backgroundColor: colors.surface, minHeight: 50, borderRadius: 16,
+    paddingHorizontal: 16, fontSize: 16, borderWidth: 2, borderColor: 'transparent'},
+  action: {backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 10,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 32},
   title: {fontSize: 32, fontWeight: '700', letterSpacing: -1, color: colors.text},
   label: {fontSize: 16, fontWeight: '600', color: colors.text, flexShrink: 1},

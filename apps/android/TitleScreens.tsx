@@ -1,16 +1,14 @@
 import {useEffect, useRef, useState} from 'react';
-import {Keyboard, Linking, NativeModules, TextInput, View} from 'react-native';
+import {Keyboard, Linking, NativeModules, Platform, View} from 'react-native';
 import {
   filmSeriesMatchTitle, filmSeriesMiss, filmSeriesTitleLabel, tuningWords,
   type FilmSeriesMatch, type TitleKind, type TitleTuning,
 } from '@ambientlight/core';
-import {Action, colors, Tap, Text, ui} from './controlsUI';
+import {Action, colors, ControlInput, Tap, Text, ui} from './controlsUI';
 import {lookName} from './LookScreens';
 import {AI_PROVIDERS, findFilmAndSeries, findLook, LookupError, matchTitle, tuneTitle, type TitleMatch, type TitleStore} from './titleLooks';
 
 const storage: TitleStore = NativeModules.TitleStore;
-const inputStyle = {color: colors.text, backgroundColor: colors.surface, minHeight: 50, borderRadius: 16,
-  paddingHorizontal: 16, fontSize: 16, borderWidth: 2};
 const hint = (error: unknown) => error instanceof Error ? error.message : 'Try again.';
 const modes = {film: 'Film & series', game: 'Game'};
 export type SearchState = {mode: keyof typeof modes; query: string; choices?: FilmSeriesMatch[]; result?: TitleMatch};
@@ -22,7 +20,7 @@ export function TitleSearch({state, change, preview, manual, restore}: {
   const [wait, setWait] = useState(false);
   const [error, setError] = useState('');
   const [similar, setSimilar] = useState<Array<{kind: TitleKind; title: string}>>([]);
-  const [focus, setFocus] = useState(false);
+  const firstMode = useRef(state.mode);
   const titleLabel = state.mode === 'film' ? 'Film or series title' : 'Game title';
   useEffect(() => () => { serial.current++; }, []);
   function edit(next: SearchState) {
@@ -64,15 +62,16 @@ export function TitleSearch({state, change, preview, manual, restore}: {
   }
   return <View style={ui.stack}>
     <View style={[ui.row, {flexWrap: 'wrap'}]}>{(['film', 'game'] as const).map(mode =>
-      <Tap key={mode} label={modes[mode]} selected={state.mode === mode} onPress={() => edit({mode, query: state.query})}
+      <Tap key={mode} label={modes[mode]} selected={state.mode === mode} light={state.mode === mode}
+        restoreFocus={Platform.isTV && !restore && mode === firstMode.current}
+        onPress={() => edit({mode, query: state.query})}
         style={[ui.action, state.mode === mode && {backgroundColor: colors.cream}]}>
         <Text style={[ui.label, state.mode === mode && {color: colors.ink}]}>{modes[mode]}</Text>
       </Tap>)}</View>
     <Text style={ui.label}>{titleLabel}</Text>
-    <TextInput value={state.query} accessibilityLabel={titleLabel} placeholder="Enter a title" maxLength={250}
-      placeholderTextColor={colors.muted} returnKeyType="search" onSubmitEditing={() => {if (!wait && state.query.trim()) void search(state.query);}}
-      onChangeText={query => edit({mode: state.mode, query})} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
-      style={[inputStyle, {borderColor: focus ? '#88cce5' : 'transparent'}]}/>
+    <ControlInput value={state.query} accessibilityLabel={titleLabel} placeholder="Enter a title" maxLength={250}
+      returnKeyType="search" onSubmitEditing={() => {if (!wait && state.query.trim()) void search(state.query);}}
+      onChangeText={query => edit({mode: state.mode, query})}/>
     <Action primary title={wait ? 'Searching…' : 'Find look'} disabled={wait || !state.query.trim()} onPress={() => void search(state.query)}/>
     {!!error && <Text accessibilityLiveRegion="polite" style={ui.note}>{error}</Text>}
     {similar.map(({kind, title}) => <Action key={kind + title} title={kind === 'game' ? title : filmSeriesTitleLabel({kind, title})}
@@ -97,7 +96,6 @@ export function TitleDetails({match, tuning, onTuning, wide}: {
   const [provider, setProvider] = useState(AI_PROVIDERS[0]!);
   const [saved, setSaved] = useState(false);
   const [secret, setSecret] = useState('');
-  const [focus, setFocus] = useState(false);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState('');
   const [answer, setAnswer] = useState<TitleTuning | undefined>(tuning);
@@ -139,16 +137,15 @@ export function TitleDetails({match, tuning, onTuning, wide}: {
       <Action title={tuning ? 'Use genre settings' : 'Use AI adjustments'} onPress={() => onTuning(tuning ? undefined : answer)}/></View>}
     {expanded && <View style={ui.stack}>
       <View style={[ui.row, {flexWrap: 'wrap'}]}>{AI_PROVIDERS.map(p =>
-        <Tap key={p.name} label={p.name} disabled={working} selected={p === provider} onPress={() => setProvider(p)}
+        <Tap key={p.name} label={p.name} disabled={working} selected={p === provider} light={p === provider} onPress={() => setProvider(p)}
           style={[ui.action, provider === p && {backgroundColor: colors.cream}]}>
           <Text style={[ui.label, provider === p && {color: colors.ink}]}>{p.name}</Text></Tap>)}</View>
       <Text style={ui.note}>{`Tuning sends the title, genres, public summary and preset values to ${provider.name}. Screen content stays on your device.`}</Text>
       <Text style={ui.label}>{provider.name + ' API key'}</Text>
-      <TextInput accessibilityLabel={provider.name + ' API key'} value={secret} onChangeText={setSecret}
-        placeholder={saved ? 'Enter a replacement key' : 'Enter your key'} placeholderTextColor={colors.muted}
+      <ControlInput accessibilityLabel={provider.name + ' API key'} value={secret} onChangeText={setSecret}
+        placeholder={saved ? 'Enter a replacement key' : 'Enter your key'}
         editable={!working} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off"
-        onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
-        style={[inputStyle, {borderColor: focus ? '#88cce5' : colors.muted}]}/>
+        style={{borderColor: colors.muted}}/>
       {!!secret.trim() && <Action title={saved ? 'Replace key' : 'Save key'} disabled={working} onPress={() => void run('save')}/>}
       {saved && <Action title="Remove saved key" disabled={working} onPress={() => void run('remove')}/>}
       <Action title={working ? 'Working…' : 'Tune with ' + provider.name} disabled={working || !saved || !!secret.trim()}

@@ -18,7 +18,7 @@ Capture screen  ->  Downscale + average color  ->  Calibrate + smooth  ->  UDP s
 
 **Status:** Phases 1–2 work end to end in the PC command-line app (capture, average, calibrate,
 smooth, throttle, send, restore on exit). Phase 3 (calibrating on real hardware) is in progress. Phase 4 includes
-the desktop MVP and a [standalone Android test APK](apps/android/README.md) with a parallel [Android phone development plan](docs/ANDROID_DEVELOPMENT_PLAN.md). The [desktop app](#desktop-app-windows)'s demo flow is built and
+the desktop MVP and a [standalone Android test APK](apps/android/README.md) with parallel [phone acceptance](docs/ANDROID_DEVELOPMENT_PLAN.md) and [Android TV preview](docs/ANDROID_TV_PLAN.md) work. The [desktop app](#desktop-app-windows)'s demo flow is built and
 works with a real bulb (20 FPS, the same colors as the CLI, restore on stop and on quit). Film looks are built and tested on live APIs, real film frames and a fake bulb, not yet judged on a real bulb.
 Game looks reuse the film looks' colors; their lookup is tested on live Wikipedia, and the fast speed felt right on a real bulb.
 Live Gemini tuning returned an adjustment and a reason for *Infinity Castle* on Windows.
@@ -454,7 +454,7 @@ Android can also discover WiZ bulbs over Wi-Fi. See the [Android runbook](apps/a
 
 The standalone Android 1.6.5 test APK syncs selected WiZ bulbs at 10 FPS. Adjust **Bulb brightness** before sync, or preview a film or game look and tune it while sharing another app. On Android, Windows, and the CLI, a sync brightness setting of 100% shows the look as designed. Stop restores each bulb’s state from before sync and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb list, applied look and tuning. [Android runbook](apps/android/README.md) · [Android test APK downloads](docs/PROJECT_GUIDE.md#project-files-on-google-drive)
 
-In the Android Look preview, **Illustrative room lighting** shows the same room relit for each preset, including the light reflected from the floor and walls. The photo responds subtly to changes in brightness and warmth. [Look preview](docs/ANDROID_UI_UX.md#phone-tablet-and-future-android-tv)
+In the Android Look preview, **Illustrative room lighting** shows the same room relit for each preset, including the light reflected from the floor and walls. The photo responds subtly to changes in brightness and warmth. [Look preview](docs/ANDROID_UI_UX.md#phone-tablet-and-android-tv)
 
 On Android, **Find by title** has one **Film & series** search. Pick a title if both sources
 match, then preview and apply its look. [Android title search](apps/android/README.md#find-a-look-by-title)

@@ -18,7 +18,7 @@ This guide is the design standard for new Android screens. Reuse the [shared con
 
 **Feature review.** Identify the shared components and primary action. Verify Back and focus restoration, describe exactly when the bulb changes, and check phone and tablet layouts with large text and the keyboard open. Record observed results in the Android test plan.
 
-## Phone, tablet and future Android TV
+## Phone, tablet and Android TV
 
 The [approved phone study](design/android-card-study/AmbientLight-card-wireframe.png) defines Home, Choose a look and Preview and apply. Preserve the first-use and recovery paths from the [setup board](design/android-card-study/AmbientLight-setup-recovery.png). The room photograph is bundled sample art. The activity never displays a captured image.
 
@@ -28,7 +28,7 @@ In portrait, put the look card first, bulb and response cards alongside one anot
 
 The **1920 × 1080 landscape study** shows [Home](design/android-card-study/tablet-home.jpg), [Choose a look](design/android-card-study/tablet-looks.jpg) and [Preview](design/android-card-study/tablet-preview.jpg). When space permits, put controls alongside the look card, show four preset columns and place preview details beside the scene. Respond to available width and font scale. A checkmark means applied. A contrasting outer outline means keyboard or remote focus. Moving focus alone never changes the bulb.
 
-An Android TV version is planned after phone acceptance. Share look definitions, session behavior and navigation semantics. Preserve discrete tuning and explicit Apply. Verify directional navigation, Back, viewing-distance legibility, screen-sharing availability and restoration on a physical TV before marking TV supported. If captions need more room at couch distance, use fewer columns. Keep the phone’s thumb-reachable bottom action.
+The TV preview uses the tablet cards and keeps its primary action below scrolling content. Its 48 dp horizontal and 27 dp vertical safe margins account for overscan. Use the D-pad for focus and Select for activation. A focused text field opens the TV keyboard on Select. Back dismisses the keyboard and returns through the app. TV setup uses local-network wording for Wi-Fi and Ethernet. Verify couch-distance legibility, screen sharing and restoration on a physical TV before marking TV supported. [TV plan](ANDROID_TV_PLAN.md)
 
 ## Title search and AI tuning
 

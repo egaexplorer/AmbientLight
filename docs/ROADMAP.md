@@ -171,7 +171,7 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
 
 The phone APK runs in parallel with the desktop MVP. Next is internal signing and handset acceptance in
 [milestone 7](ANDROID_DEVELOPMENT_PLAN.md#milestones), with procedures and results in the [Android test plan](ANDROID_TEST_PLAN.md).
-Android TV follows phone acceptance. See the [landscape design study and remote interaction notes](ANDROID_UI_UX.md#phone-tablet-and-future-android-tv).
+The Android TV preview runs in parallel with phone acceptance. See the [Android TV implementation plan](ANDROID_TV_PLAN.md).
 
 - [x] Android workspace and smoke screen using the public `@ambientlight/core` package
 - [x] Verify the smoke screen on a physical phone
@@ -193,7 +193,7 @@ Android TV follows phone acceptance. See the [landscape design study and remote 
 - [ ] Expose advanced calibration separately from everyday brightness and response.
 - [x] Adopt Windows brightness scaling on Android and migrate saved phone settings once in APK 1.6.2. [Brightness and migration](UI_REUSE_PLAN.md#brightness-and-android-migration)
 - [x] Use 100% as the intended brightness on Android 1.6.3, Windows, and CLI. Extend both app sliders to 150% and show the setting separately from peak bulb brightness. [Test record](ANDROID_TEST_PLAN.md#100-brightness-baseline--163)
-- [ ] Adapt the Android controls for TV after phone acceptance. Check remote navigation, couch-distance legibility, capture availability, and restoration on a physical TV. [Component reuse and acceptance](UI_REUSE_PLAN.md)
+- [ ] Qualify the Android TV preview on a physical TV. Check remote navigation, couch-distance legibility, capture availability, and restoration. [Android TV test plan](ANDROID_TV_PLAN.md#4-verify-sync-and-qualify-the-preview)
 
 **Electron, from the reference study**
 
