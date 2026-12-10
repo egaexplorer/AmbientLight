@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {AccessibilityInfo, BackHandler, Platform, ScrollView, StatusBar, StyleSheet, useWindowDimensions, View} from 'react-native';
-import {IdleBulbBrightness, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING} from '@ambientlight/core';
+import {type BulbPower, IdleBulbBrightness, MAX_BRIGHTNESS_SETTING, MIN_BRIGHTNESS_SETTING, wizPower} from '@ambientlight/core';
 import {BulbBrightnessControl} from './BulbBrightnessControl';
+import {BulbPowerControl} from './BulbPowerControl';
 import {useCaptureControls} from './CaptureControls';
 import {ChooseBulbs} from './ChooseBulbs';
 import {Action, colors, Icon, Stepper, Tap, Text, ui, useControlScale, type SymbolName} from './controlsUI';
@@ -42,17 +43,38 @@ export default function App() {
   const [returnFocus, setReturnFocus] = useState('');
   const [reduceMotion, setReduceMotion] = useState(false);
   const [bulbBrightness] = useState(() => new IdleBulbBrightness(openSocket));
+  const [changingPower, setChangingPower] = useState(false);
+  const powerChange = useRef<Promise<BulbPower[]> | null>(null);
   const {width, height, fontScale} = useWindowDimensions();
   const tv = Platform.isTV;
   const tvWidth = (width - 96) / Math.max(fontScale, 1);
   const wide = width > height && (tv ? tvWidth >= 540 : width / Math.max(fontScale, 1) >= 720);
-  const controls = useCaptureControls(settings.hosts, () => bulbBrightness.finish());
+  async function finishIdleBulbChanges() {
+    await bulbBrightness.finish();
+    await powerChange.current?.catch(() => undefined);
+  }
+  const controls = useCaptureControls(settings.hosts, finishIdleBulbChanges);
   const {status, pending, active, notice} = controls;
   const running = status.phase === 'running';
   const transition = pending || status.phase === 'starting' || status.phase === 'stopping';
   const canTune = ready && !transition;
   const opts = optionsFor(settings);
   const effective = Math.round(opts.smoothing * 100);
+
+  async function setBulbPower(target: string | null, on: boolean): Promise<BulbPower[]> {
+    if (!controls.canAdjustBulbs()) throw Error('Stop sync to control bulb power.');
+    if (powerChange.current) throw Error('Wait for the current bulb power change.');
+    const hosts = saved.current.hosts;
+    if (target !== null && !hosts.includes(target)) throw Error('Choose a saved bulb to control its power.');
+    setChangingPower(true);
+    powerChange.current = bulbBrightness.finish().then(() => wizPower(target === null ? hosts : [target], openSocket, on));
+    try {
+      return await powerChange.current;
+    } finally {
+      powerChange.current = null;
+      setChangingPower(false);
+    }
+  }
 
   async function load() {
     try {
@@ -138,8 +160,8 @@ export default function App() {
     const tuning = <View style={ui.stack}>
       <View style={{flexDirection: fontScale > 1.7 ? 'column' : 'row', gap: 8}}>
         <QuickCard title="WiZ bulbs" icon="bulb" value={hosts.length === 1 ? hosts[0]! : `${hosts.length} selected`}
-          disabled={active || pending} focus={returnFocus === 'bulb'} onPress={() => {
-            void bulbBrightness.finish().then(() => {if (controls.canAdjustBulbs()) open('bulb');});
+          disabled={active || pending || changingPower} focus={returnFocus === 'bulb'} onPress={() => {
+            void finishIdleBulbChanges().then(() => {if (controls.canAdjustBulbs()) open('bulb');});
           }}/>
         <QuickCard title="Response speed" icon="speed" value={effective + '%'} disabled={!canTune} focus={returnFocus === 'speed'} onPress={() => open('speed')}/>
       </View>
@@ -151,7 +173,10 @@ export default function App() {
         }}
         onChange={brightness => commit({brightness})}/>
         : <BulbBrightnessControl key={settings.hosts.join(',')} hosts={settings.hosts} brightness={bulbBrightness}
-            enabled={controls.canAdjustBulbs()} canAdjust={controls.canAdjustBulbs}/>}
+            enabled={controls.canAdjustBulbs()} powerChanging={changingPower}
+            canAdjust={() => controls.canAdjustBulbs() && powerChange.current === null}/>}
+      <BulbPowerControl key={settings.hosts.join(',')} hosts={settings.hosts}
+        enabled={controls.canAdjustBulbs()} changing={changingPower} onChange={setBulbPower}/>
       {running && <View style={ui.row}>
         <View style={{width: 16,height: 16,borderRadius: 8,backgroundColor: reduceMotion ? colors.muted : status.lastColor || colors.surface}}/>
         <Text style={ui.note}>{reduceMotion ? 'Screen sync is running' : status.lastColor ? 'Last sent color' : 'Waiting for first color…'}</Text></View>}

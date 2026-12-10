@@ -39,9 +39,11 @@ Use the Android phone and wide-tablet layouts as the starting reference for card
 
 Use one brightness slider on Home. While idle, **Bulb brightness** shows the selected WiZ bulbs' actual 10–100% level, or **Mixed** for differing readbacks. Adjust reachable bulbs that are on during the drag. Show which bulbs are off or could not confirm the change. Start waits for the pending adjustment and then snapshots the bulbs. [Shared WiZ brightness control](../packages/core/src/wiz/brightness.ts)
 
+Keep **Bulb power** beside brightness on Home. Use the same group actions, **Individual bulbs** disclosure, and verified status on Windows and Android. Windows uses the existing HTML buttons, and Android reuses the phone and TV `Action` control. Each platform waits for pending power and brightness changes before starting sync. [Shared WiZ power control](../packages/core/src/wiz/power.ts)
+
 While syncing, label the control **Brightness setting** and use 10–150% on Android, Windows and the CLI. A setting of 100% reproduces the look as designed. Resolve the selected look and any title tuning, then scale calibration by the setting divided by 100. Show the estimated peak bulb brightness separately from the setting. Preview and live sync use the same calibration, including the bulb's 100% ceiling. Idle adjustments apply to the bulbs directly. [Shared scaling function](../packages/core/src/color/looks.ts) · [Windows settings](../packages/node/src/config.ts)
 
-Show **Response speed** on Windows with the same gentle-to-fast scale as Android. Map the 1–100 control to the existing Windows smoothing setting by dividing by 100, and show the effective response when a game preset adjusts it. Feed changes through the existing session update path. Capture frame rate is configured independently. [Android controls](../apps/android/App.tsx) · [Windows settings mapping](../packages/node/src/config.ts)
+Windows Home shows **Response speed** below brightness with the same gentle-to-fast scale as Android. The 1–100 control maps to Windows `smoothing` by dividing by 100, and Home shows the effective response when a game preset adjusts it. Changes use the existing session update path. Capture frame rate is configured independently. [Android controls](../apps/android/App.tsx) · [Windows controls](UI_DESIGN.md#screen-spec)
 
 For the standard Horror look, its designed maximum is 45%. These are peak outputs for a bright frame.
 

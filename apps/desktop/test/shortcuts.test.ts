@@ -29,6 +29,8 @@ function fakeApp(state: Partial<AppState> = {}) {
     notRestored: [],
     brightness: 100,
     brightnessCap: 100,
+    responseSpeed: 70,
+    effectiveResponseSpeed: 70,
     ...state,
   };
   const calls: string[] = [];

@@ -29,7 +29,7 @@ export function summarizeBulbBrightness(bulbs: readonly BulbBrightness[]) {
   const unavailable = bulbs.filter((bulb) => bulb.status === "unavailable").map((bulb) => bulb.host);
   const unconfirmed = bulbs.filter((bulb) => bulb.status === "unconfirmed").map((bulb) => bulb.host);
   const notice = [
-    off.length ? `Turn on in the WiZ app: ${off.join(", ")}.` : "",
+    off.length ? `Bulbs off: ${off.join(", ")}.` : "",
     unavailable.length ? `Could not read brightness from ${unavailable.join(", ")}.` : "",
     unconfirmed.length ? `Could not confirm the adjustment for ${unconfirmed.join(", ")}.` : "",
   ].filter(Boolean).join(" ");

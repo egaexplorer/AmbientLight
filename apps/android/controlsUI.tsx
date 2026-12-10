@@ -94,12 +94,12 @@ export function Tap({label, onPress, children, style, disabled, selected, restor
   </Pressable>;
 }
 
-export function Action({title, icon, onPress, disabled, primary = false, restoreFocus}: {
-  title: string; icon?: SymbolName; onPress(): void; disabled?: boolean; primary?: boolean; restoreFocus?: boolean;
+export function Action({title, label = title, icon, onPress, disabled, primary = false, restoreFocus}: {
+  title: string; label?: string; icon?: SymbolName; onPress(): void; disabled?: boolean; primary?: boolean; restoreFocus?: boolean;
 }) {
   const tint = primary ? colors.ink : colors.text;
   const scale = useControlScale();
-  return <Tap label={title} onPress={onPress} disabled={disabled} restoreFocus={restoreFocus} light={primary}
+  return <Tap label={label} onPress={onPress} disabled={disabled} restoreFocus={restoreFocus} light={primary}
     style={[ui.action, {minHeight: 50 * scale}, primary && {backgroundColor: colors.cream}]}>
     {icon && <Icon name={icon} tint={tint}/>}<Text style={[ui.label, {color: tint}]}>{title}</Text>
   </Tap>;

@@ -6,7 +6,7 @@ import { type AppConfig, applyConfigFile, lookForTitleInfo, TitleError, type Tit
 import { FakeCapturer, FakeSocket, solidFrame } from "../../../packages/core/test/helpers.js";
 import type { AppState, FrameView } from "../src/shared/api.js";
 import { AppController, type Platform } from "../src/main/controller.js";
-import { checkBulbList } from "../src/main/validate.js";
+import { checkBulbList, checkResponseSpeed } from "../src/main/validate.js";
 
 const BULB = "192.168.1.50";
 
@@ -152,6 +152,95 @@ describe("AppController", () => {
     assert.equal(controller.getState().sync, "idle");
   });
 
+  it("powers only saved targets and keeps WiZ results when the BARDI cannot be reached", async () => {
+    const other = "192.168.1.51";
+    const bardiIp = "192.168.1.52";
+    const { controller, platform } = setup({ bulbs: [BULB, other] });
+    platform.bardi = {
+      ip: bardiIp,
+      deviceId: "fd358ac9",
+      load: async () => { throw new Error("BARDI unavailable"); },
+      save: async () => {},
+    };
+    const power = new Map([[BULB, true], [other, false]]);
+    const touched: string[] = [];
+    platform.createSocket = async () => {
+      const socket = new FakeSocket();
+      socket.responder = ({ address, message }) => {
+        const { method, params } = JSON.parse(message);
+        if (method === "setPilot") {
+          power.set(address, params.state);
+          touched.push(address);
+        }
+        return [{ address, text: JSON.stringify({ method, result: method === "getPilot" ? { state: power.get(address) } : { success: true } }) }];
+      };
+      return socket;
+    };
+
+    assert.deepEqual(await controller.readBulbPower(), [
+      { host: BULB, state: true }, { host: other, state: false }, { host: bardiIp, state: null },
+    ]);
+    await assert.rejects(controller.setBulbPower("192.168.1.53", false), /saved bulb/);
+    assert.deepEqual(await controller.setBulbPower(BULB, false), [{ host: BULB, state: false }]);
+    assert.deepEqual(touched, [BULB]);
+    assert.deepEqual(await controller.setBulbPower(null, true), [
+      { host: BULB, state: true }, { host: other, state: true }, { host: bardiIp, state: null },
+    ]);
+    assert.deepEqual(touched, [BULB, BULB, other]);
+  });
+
+  it("waits for manual power before the snapshot and rejects writes until Stop restores it", async () => {
+    const { controller, platform, frames } = setup();
+    let power = true;
+    const powerEvents = new EventEmitter();
+    const firstPowerWrite = once(powerEvents, "started");
+    const allowWrite = once(powerEvents, "allow");
+    const snapshots: boolean[] = [];
+    platform.createSocket = async () => {
+      const socket = new FakeSocket();
+      const send = socket.send.bind(socket);
+      socket.send = async (message, port, address) => {
+        const { method, params } = JSON.parse(message);
+        if (method === "setPilot" && params.state === false) {
+          powerEvents.emit("started");
+          await allowWrite;
+        }
+        await send(message, port, address);
+      };
+      socket.responder = ({ address, message }) => {
+        const { method, params } = JSON.parse(message);
+        if (method === "setPilot") power = params.state ?? true;
+        else snapshots.push(power);
+        const result = method === "getPilot" ? { state: power, temp: 2700, dimming: 60 } : { success: true };
+        return [{ address, text: JSON.stringify({ method, result }) }];
+      };
+      return socket;
+    };
+
+    const change = controller.setBulbPower(null, false);
+    await firstPowerWrite;
+    const start = controller.startSync();
+    try {
+      assert.equal(controller.getState().sync, "starting");
+      await assert.rejects(controller.setBulbPower(null, true), /Stop sync/);
+      assert.deepEqual(snapshots, []);
+    } finally {
+      powerEvents.emit("allow");
+    }
+    assert.deepEqual(await change, [{ host: BULB, state: false }]);
+    await start;
+    try {
+      await until(() => frames.length > 0);
+      assert.equal(power, true);
+      assert.deepEqual(snapshots, [false, false]);
+      await assert.rejects(controller.setBulbPower(null, true), /Stop sync/);
+    } finally {
+      await controller.stopSync();
+    }
+    assert.equal(power, false);
+    assert.deepEqual(await controller.readBulbPower(), [{ host: BULB, state: false }]);
+  });
+
   it("applies a found look at once while syncing", async () => {
     const { controller, frames } = setup();
     await controller.startSync();
@@ -261,24 +350,55 @@ describe("AppController", () => {
     await controller.shutdown();
   });
 
-  it("applies a game look's pace to the running sync", async () => {
-    const { controller } = setup({ bulbs: [BULB], smoothing: 0.7, sceneCut: 40 });
+  it("saves and applies response speed while preserving game pace and bulb restoration", async () => {
+    const { controller, saved, sockets } = setup({ bulbs: [BULB], fps: 20, smoothing: 0.7, sceneCut: 40 });
+    assert.equal(controller.getState().responseSpeed, 70);
+    const idle = await controller.setResponseSpeed(65);
+    assert.equal(idle.responseSpeed, 65);
+    assert.equal(idle.effectiveResponseSpeed, 65);
+    assert.equal(toConfigFile(saved.at(-1)!).smoothing, 0.65);
+
     await controller.startSync();
     // The session is private; its options are what the engine runs with.
     const running = () => (controller as unknown as { session: SyncSession }).session.syncOptions;
-    assert.equal(running().smoothing, 0.7);
+    try {
+      assert.equal(running().smoothing, 0.65);
+      assert.equal((await controller.setResponseSpeed(55)).effectiveResponseSpeed, 55);
+      assert.equal(running().smoothing, 0.55);
+      assert.equal(running().fps, 20);
 
-    const result = await controller.findTitle("game", "Valorant");
-    assert.ok(result.ok);
-    assert.deepEqual([result.look.set, result.look.name], ["game", "shooter"]);
-    assert.equal(running().smoothing, FAST_SMOOTHING);
-    assert.equal(running().sceneCut, 25);
+      const result = await controller.findTitle("game", "Valorant");
+      assert.ok(result.ok);
+      assert.deepEqual([result.look.set, result.look.name], ["game", "shooter"]);
+      assert.equal(running().smoothing, FAST_SMOOTHING);
+      assert.equal(running().sceneCut, 25);
+      assert.equal(controller.getState().effectiveResponseSpeed, 95);
 
-    await controller.setLook({ set: "game", name: "cozy" });
-    assert.equal(running().smoothing, 0.4);
-    await controller.setLook({ set: "film", name: "action" });
-    assert.equal(running().smoothing, 0.7);
-    await controller.stopSync();
+      const cozy = await controller.setLook({ set: "game", name: "cozy" });
+      assert.equal(cozy.responseSpeed, 55);
+      assert.equal(cozy.effectiveResponseSpeed, 40);
+      assert.equal(running().smoothing, 0.4);
+      const capped = await controller.setResponseSpeed(75);
+      assert.equal(capped.responseSpeed, 75);
+      assert.equal(capped.effectiveResponseSpeed, 40);
+      assert.equal(running().smoothing, 0.4);
+
+      assert.equal((await controller.setLook(null)).effectiveResponseSpeed, 75);
+      assert.equal(running().smoothing, 0.75);
+    } finally {
+      await controller.stopSync();
+    }
+    assert.deepEqual(setPilots(sockets[0]!).at(-1)?.params, { state: true, dimming: 60, temp: 2700 });
+    const reloaded = setup(applyConfigFile(toConfigFile(saved.at(-1)!))).controller.getState();
+    assert.equal(reloaded.responseSpeed, 75);
+  });
+
+  it("accepts only whole response speed percentages in the slider range", () => {
+    assert.equal(checkResponseSpeed(1), 1);
+    assert.equal(checkResponseSpeed(100), 100);
+    for (const value of [0, 101, 70.5, "70", NaN]) {
+      assert.throws(() => checkResponseSpeed(value), UserError);
+    }
   });
 
   it("uses the AI's tuning of a title until a look is picked by hand", async () => {

@@ -15,6 +15,28 @@ test("encodes brightness once and maps white to the bulb's temperature range", (
   });
 });
 
+test("manual power only writes DP 20 and reports the actual BARDI power after a lost reply", async () => {
+  const state = { ...ORIGINAL };
+  const writes: DataPoints[] = [];
+  const light = new TuyaLight({
+    host: "192.168.1.1",
+    status: async () => state,
+    set: async (points) => {
+      writes.push(points);
+      Object.assign(state, points);
+      throw new Error("lost reply");
+    },
+    close: () => {},
+  }, 255, (error) => assert.fail(String(error)));
+
+  assert.equal(await light.power(), true);
+  assert.equal(await light.power(false), false);
+  assert.deepEqual(state, { ...ORIGINAL, "20": false });
+  assert.equal(await light.power(true), true);
+  assert.deepEqual(state, ORIGINAL);
+  assert.deepEqual(writes, [{ "20": false }, { "20": true }]);
+});
+
 test("cancels a newer pending color and waits for the current write before restoring", async () => {
   const writes: DataPoints[] = [];
   let state: DataPoints = { ...ORIGINAL };

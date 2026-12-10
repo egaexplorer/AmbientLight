@@ -166,6 +166,8 @@ Targets: Windows (PC) and Android only; macOS, Linux and iOS are not planned.
       color difference on the same screens), run on the user's PC. Switch only if it wins
 
 - [ ] Adapt the existing Windows screens to the Android Home, picker, search, and Preview/Apply flow. Preserve immediate global look shortcuts. [Cross-platform UI plan](UI_REUSE_PLAN.md)
+      - [x] Add the 1–100% Response speed slider to Windows Home. It saves the manual setting, applies it during sync,
+            and shows the effective speed when the applied game look adjusts it. [Desktop UI design](UI_DESIGN.md#screen-spec)
 
 **Android (`apps/android`)**
 
@@ -201,6 +203,9 @@ The Android TV preview runs in parallel with phone acceptance. See the [Android 
 
 ### Backlog: bulb controls and title search
 
+- [x] **Manual bulb power on Home.** Turn saved bulbs on or off together or individually while sync is idle.
+      Supports WiZ on Windows and Android and the configured BARDI bulb on Windows. Each bulb confirms its own
+      result, and pending changes settle before Start snapshots the bulbs. [Power test plan](ANDROID_TEST_PLAN.md#manual-bulb-power)
 - [x] **Adjust WiZ bulb brightness before starting sync on Windows and Android.** Home shows actual bulb brightness
       while idle and the saved brightness setting during sync. Idle dragging dims bulbs that are on, confirms
       the result by readback, and reports off or unconfirmed bulbs. Start waits for the last accepted adjustment

@@ -94,6 +94,7 @@ export {
   WizTimeoutError,
 } from "./wiz/light.js";
 export { type BulbBrightness, IdleBulbBrightness, summarizeBulbBrightness } from "./wiz/brightness.js";
+export { type BulbPower, bulbPowerLabel, bulbPowerSummary, wizPower } from "./wiz/power.js";
 export { type DiscoveredBulb, type DiscoverOptions, discoverBulbs } from "./wiz/discovery.js";
 export {
   BULB_KIND_LABELS,

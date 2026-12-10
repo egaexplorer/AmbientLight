@@ -1,4 +1,5 @@
 import {
+  type BulbPower,
   discoverBulbs,
   FILM_LOOKS,
   type FilmSeriesKind,
@@ -17,6 +18,7 @@ import {
   tuneLook,
   type UdpSocket,
   WizLight,
+  wizPower,
 } from "@ambientlight/core";
 import {
   type AppConfig,
@@ -87,6 +89,8 @@ export class AppController {
   private views: FrameViews | undefined;
   private starting: Promise<AppState> | undefined;
   private readonly bulbBrightness: IdleBulbBrightness;
+  private powerChange: Promise<BulbPower[]> | undefined;
+  private identifying = 0;
   private changingBulbs = false;
   private closing = false;
   private savingBardi = false;
@@ -101,6 +105,7 @@ export class AppController {
   getState(): AppState {
     const bardiIp = this.platform.bardi?.ip;
     const bardiDeviceId = this.platform.bardi?.deviceId;
+    const options = this.syncOptions();
     return {
       bulbs: [...this.config.bulbs],
       ...(bardiIp ? { bardiIp } : {}),
@@ -110,7 +115,9 @@ export class AppController {
       error: this.error,
       notRestored: [...this.notRestored],
       brightness: this.config.brightness,
-      brightnessCap: Math.round(this.syncOptions().calibration?.maxDimming ?? this.config.calibration.maxDimming),
+      brightnessCap: Math.round(options.calibration?.maxDimming ?? this.config.calibration.maxDimming),
+      responseSpeed: Math.round(this.config.smoothing * 100),
+      effectiveResponseSpeed: Math.round((options.smoothing ?? this.config.smoothing) * 100),
     };
   }
 
@@ -137,15 +144,19 @@ export class AppController {
   }
 
   async identify(ip: string): Promise<IdentifyOutcome> {
-    await this.bulbBrightness.finish();
-    if (this.isRunning() && this.config.bulbs.includes(ip)) {
-      return { ok: false, message: "Stop syncing first: the sync would cover the blink." };
-    }
+    if (this.powerChange) return { ok: false, message: "Wait for the current bulb power change." };
+    this.identifying++;
     try {
+      await this.bulbBrightness.finish();
+      if (this.isRunning() && this.config.bulbs.includes(ip)) {
+        return { ok: false, message: "Stop syncing first: the sync would cover the blink." };
+      }
       const result = await identifyBulb(new WizLight(ip, await this.sharedSocket()));
       return result.restored ? { ok: true } : { ok: true, message: "The bulb blinked, but didn't confirm getting its color back." };
     } catch (error) {
       return { ok: false, message: `No answer from ${ip} (${errorMessage(error)})` };
+    } finally {
+      this.identifying--;
     }
   }
 
@@ -157,7 +168,7 @@ export class AppController {
     const wasRunning = this.isRunning();
     this.changingBulbs = true;
     try {
-      await this.bulbBrightness.finish();
+      await this.finishIdleBulbChanges();
       if (wasRunning) await this.stopSync();
       this.config = this.platform.saveConfig({ ...this.config, bulbs: [...ips] });
     } finally {
@@ -170,10 +181,13 @@ export class AppController {
   async setBardi(setup: BardiSetup | null): Promise<AppState> {
     const settings = this.platform.bardi;
     if (!settings) throw new UserError("BARDI setup is available in the Windows app.");
-    if (this.isRunning() || this.savingBardi) throw new UserError("Stop sync and finish any current setup first.");
+    if (this.isRunning() || this.savingBardi || this.changingBulbs || this.closing) {
+      throw new UserError("Stop sync and finish any current setup first.");
+    }
     if (setup && this.config.bulbs.includes(setup.ip)) throw new UserError("Remove that IP from the WiZ list first.");
     this.savingBardi = true;
     try {
+      await this.finishIdleBulbChanges();
       if (setup) {
         const test = this.bardiLight(setup);
         try {
@@ -251,6 +265,16 @@ export class AppController {
     return this.publish();
   }
 
+  async setResponseSpeed(value: number): Promise<AppState> {
+    const smoothing = value / 100;
+    if (smoothing === this.config.smoothing) return this.getState();
+    const previous = this.syncOptions().smoothing;
+    this.config = this.platform.saveConfig({ ...this.config, smoothing });
+    const sync = this.syncOptions();
+    if (this.session && previous !== sync.smoothing) await this.session.update({ sync });
+    return this.publish();
+  }
+
   readBulbBrightness() {
     this.requireIdleBrightness();
     return this.bulbBrightness.read(this.config.bulbs);
@@ -265,6 +289,60 @@ export class AppController {
     if (this.isRunning() || this.changingBulbs || this.closing) {
       throw new UserError("Adjust bulb brightness when sync is idle.");
     }
+    if (this.powerChange) throw new UserError("Wait for the current bulb power change.");
+  }
+
+  async readBulbPower(): Promise<BulbPower[]> {
+    this.requireIdlePower();
+    return this.powerFor(null);
+  }
+
+  async setBulbPower(target: string | null, on: boolean): Promise<BulbPower[]> {
+    this.requireIdlePower();
+    if (target !== null && !this.config.bulbs.includes(target) && target !== this.platform.bardi?.ip) {
+      throw new UserError("Choose a saved bulb to control its power.");
+    }
+    this.powerChange = this.bulbBrightness.finish().then(() => this.powerFor(target, on));
+    try {
+      return await this.powerChange;
+    } finally {
+      this.powerChange = undefined;
+    }
+  }
+
+  private requireIdlePower(): void {
+    if (this.isRunning()) throw new UserError("Stop sync to control bulb power.");
+    if (this.powerChange || this.changingBulbs || this.savingBardi || this.closing || this.identifying) {
+      throw new UserError("Wait for the current bulb action to finish.");
+    }
+  }
+
+  private async powerFor(target: string | null, on?: boolean): Promise<BulbPower[]> {
+    const bardiIp = this.platform.bardi?.ip;
+    const wiz = target === null ? this.config.bulbs : this.config.bulbs.filter((ip) => ip === target);
+    const [levels, bardi] = await Promise.all([
+      wizPower(wiz, () => this.platform.createSocket(), on),
+      bardiIp && (target === null || target === bardiIp) ? this.bardiPower(bardiIp, on) : undefined,
+    ]);
+    return bardi ? [...levels, bardi] : levels;
+  }
+
+  private async bardiPower(host: string, on?: boolean): Promise<BulbPower> {
+    let light: TuyaLight | undefined;
+    try {
+      const setup = await this.platform.bardi?.load();
+      if (setup?.ip === host) light = this.bardiLight(setup);
+      return { host, state: await light?.power(on) ?? null };
+    } catch {
+      return { host, state: null };
+    } finally {
+      await light?.close();
+    }
+  }
+
+  private async finishIdleBulbChanges(): Promise<void> {
+    await this.bulbBrightness.finish();
+    await this.powerChange?.catch(() => undefined);
   }
 
   async startSync(): Promise<AppState> {
@@ -284,7 +362,7 @@ export class AppController {
   }
 
   private async startSession(): Promise<AppState> {
-    await this.bulbBrightness.finish();
+    await this.finishIdleBulbChanges();
     this.error = null;
     this.notRestored = [];
     try {
@@ -348,7 +426,7 @@ export class AppController {
   /** Restores the bulbs and releases the capture helper and the socket. Call before the app quits. */
   async shutdown(): Promise<void> {
     this.closing = true;
-    await this.bulbBrightness.finish();
+    await this.finishIdleBulbChanges();
     await this.stopSync();
     await this.socket?.close();
     this.socket = undefined;

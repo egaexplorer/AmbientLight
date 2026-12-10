@@ -43,6 +43,7 @@ Replies echo the method and carry either `result` or `error`:
 2026-11-23): while off, the bulb still answers `getPilot` (`state:false`) and acknowledges `setPilot`, and a bare
 `{"state":true}` brings it back at its last setting (`temp 5000 K dim 32%`). A bulb switched off at the wall has
 no power and answers nothing. `npm run on` / `npm run off` send these with `setPilotConfirmed`.
+Home uses the same power-only command and reads `getPilot` per bulb afterward, including when an acknowledgment is lost.
 
 Send only the fields that change. `sanitizeSetPilot()` clamps and rounds everything, because
 out-of-range values are a common cause of silently ignored commands.

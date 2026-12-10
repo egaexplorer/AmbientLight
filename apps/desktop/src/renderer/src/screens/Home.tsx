@@ -6,6 +6,7 @@ import {
 import type { AppState, FrameView, LookChoice, TitleKind } from "../../../shared/api";
 import { api } from "../api";
 import { AiSetup } from "../components/AiSetup";
+import { BulbPowerControl } from "../components/BulbPowerControl";
 import { Button, Card, Swatch } from "../components/ui";
 import { brightnessPeakText, statsText, statusText, titleErrorText } from "../model/format";
 import { gameLookChips, lookChips, lookLabel, sameLook, tuningText } from "../model/looks";
@@ -51,6 +52,7 @@ export function Home({
   const live = running ? frame : null;
 
   const [pending, setPending] = useState(false);
+  const [changingPower, setChangingPower] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [minimize, setMinimize] = useState(readMinimize);
   const selection = state?.bulbs.join(",") ?? "";
@@ -136,7 +138,10 @@ export function Home({
             </p>
           )}
           <BrightnessControl key={directBrightness ? selection : "sync"} state={state}
-            direct={directBrightness} selection={selection} disabled={!state || pending || busy} />
+            direct={directBrightness} selection={selection} disabled={!state || pending || busy || (directBrightness && changingPower)} />
+          {bulbs.length > 0 && <BulbPowerControl key={`${selection}|${state?.bardiIp ?? ""}`} bulbs={bulbs}
+            disabled={sync !== "idle" || pending} changing={changingPower} onChanging={setChangingPower} />}
+          {state && <ResponseSpeedControl state={state} disabled={pending || busy} />}
         </div>
       </Card>
 
@@ -154,7 +159,7 @@ export function Home({
         ) : (
           <span className="text-[13px] text-muted">No bulb yet</span>
         )}
-        <Button className="ml-auto" onClick={onFindBulbs} disabled={busy}>
+        <Button className="ml-auto" onClick={onFindBulbs} disabled={busy || changingPower}>
           Find bulbs
         </Button>
         <label className="inline-flex min-h-11 items-center gap-2 text-[13px] text-soft">
@@ -292,6 +297,45 @@ function BrightnessControl({ state, direct, selection, disabled }: {
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+function ResponseSpeedControl({ state, disabled }: { state: AppState; disabled: boolean }) {
+  const [draft, setDraft] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const value = draft ?? state.responseSpeed;
+
+  useEffect(() => {
+    if (draft === null) return;
+    let current = true;
+    // Let the thumb move freely without restarting the sync engine on every step.
+    const timer = setTimeout(() => {
+      api.setResponseSpeed(draft).catch((e: unknown) => {
+        if (current) setError(e instanceof Error ? e.message : String(e));
+      }).finally(() => {
+        if (current) setDraft(null);
+      });
+    }, 150);
+    return () => { current = false; clearTimeout(timer); };
+  }, [draft]);
+
+  const detail = state.look && state.effectiveResponseSpeed !== state.responseSpeed
+    ? `Gentle to fast · With ${lookLabel(state.look)}: ${state.effectiveResponseSpeed}%`
+    : "Gentle to fast";
+
+  return (
+    <div className="flex flex-col gap-1 border-t border-line pt-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <label htmlFor="response-speed" className="text-[13px] font-semibold">Response speed</label>
+        <span className="text-[13px] tabular-nums text-ink-strong">{value}%</span>
+      </div>
+      <input id="response-speed" type="range" min={1} max={100} step={1} value={value} disabled={disabled}
+        onChange={(e) => { setError(null); setDraft(Number(e.target.value)); }}
+        aria-describedby="response-speed-hint" aria-valuetext={`${value}%`}
+        className="h-11 w-full cursor-pointer accent-soft" />
+      <span id="response-speed-hint" className="text-xs text-muted">{detail}</span>
+      {error && <p role="alert" className="m-0 text-[13px] text-warn">{error}</p>}
     </div>
   );
 }

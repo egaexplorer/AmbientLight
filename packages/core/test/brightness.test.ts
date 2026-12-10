@@ -44,7 +44,7 @@ it("reads mixed levels and changes only dimming on reachable bulbs that are on",
   const bulbs = await brightness.read([white, rgb, scene, off, unreachable]);
   const reported = summarizeBulbBrightness(bulbs);
   assert.equal(reported.mixed, true);
-  assert.match(reported.notice, /Turn on in the WiZ app: 192\.168\.1\.23/);
+  assert.match(reported.notice, /Bulbs off: 192\.168\.1\.23/);
   assert.equal(bulbs.at(-1)?.status, "unavailable");
   assert.deepEqual(writes, []);
 
