@@ -1,4 +1,4 @@
-import { AI_PROVIDERS, applyLook, type BulbBrightness, DEFAULT_CALIBRATION, DESIGN_BRIGHTNESS, scaleBrightness, searchFilmAndSeries, type TitleInfo } from "@ambientlight/core";
+import { AI_PROVIDERS, applyLook, applyPace, type BulbBrightness, type BulbPower, DEFAULT_CALIBRATION, DEFAULT_SYNC_OPTIONS, DESIGN_BRIGHTNESS, GAME_LOOKS, scaleBrightness, searchFilmAndSeries, type TitleInfo } from "@ambientlight/core";
 import type { AiKeyStatus, AmbientApi, AppState, FrameView, LookChoice, ShortcutsView, TitleKind } from "../../shared/api";
 import { DEFAULT_SHORTCUTS, SHORTCUT_ACTIONS } from "../../shared/shortcuts";
 import { lookOf } from "./model/looks";
@@ -20,6 +20,7 @@ function capFor(brightness: number, look: LookChoice | null): number {
  * or a bulb. Its colors are made up; nothing here talks to a network.
  */
 export function createMockApi(): AmbientApi {
+  const defaultResponse = Math.round(DEFAULT_SYNC_OPTIONS.smoothing * 100);
   let state: AppState = {
     bulbs: ["192.168.1.50"],
     sync: "idle",
@@ -28,11 +29,16 @@ export function createMockApi(): AmbientApi {
     notRestored: [],
     brightness: DESIGN_BRIGHTNESS,
     brightnessCap: 100,
+    responseSpeed: defaultResponse,
+    effectiveResponseSpeed: defaultResponse,
   };
   const stateListeners = new Set<(s: AppState) => void>();
   const dimming = new Map<string, number>();
+  const power = new Map<string, boolean>();
+  const savedBulbs = () => state.bardiIp ? [...state.bulbs, state.bardiIp] : state.bulbs;
   const readBulbBrightness = async (): Promise<BulbBrightness[]> =>
-    state.bulbs.map((host) => ({ host, status: "on", value: dimming.get(host) ?? 60 }));
+    state.bulbs.map((host) => power.get(host) === false ? { host, status: "off" } : { host, status: "on", value: dimming.get(host) ?? 60 });
+  const readPower = (hosts: readonly string[]): BulbPower[] => hosts.map((host) => ({ host, state: power.get(host) ?? true }));
   const frameListeners = new Set<(f: FrameView) => void>();
   let timer: ReturnType<typeof setInterval> | undefined;
   let tick = 0;
@@ -45,6 +51,11 @@ export function createMockApi(): AmbientApi {
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const set = (patch: Partial<AppState>): AppState => {
     state = { ...state, ...patch };
+    const { look, responseSpeed } = state;
+    const response = { smoothing: responseSpeed / 100, sceneCut: DEFAULT_SYNC_OPTIONS.sceneCut };
+    state.effectiveResponseSpeed = look?.set === "game"
+      ? Math.round(applyPace(response, GAME_LOOKS[look.name].pace).smoothing * 100)
+      : responseSpeed;
     for (const l of stateListeners) l(state);
     return state;
   };
@@ -144,11 +155,19 @@ export function createMockApi(): AmbientApi {
     },
     setLook: async (look) => set({ look, brightnessCap: capFor(state.brightness, look) }),
     setBrightness: async (brightness) => set({ brightness, brightnessCap: capFor(brightness, state.look) }),
+    setResponseSpeed: async (responseSpeed) => set({ responseSpeed }),
     readBulbBrightness,
     setBulbBrightness: async (value) => {
       if (state.sync !== "idle") throw new Error("Adjust bulb brightness when sync is idle.");
-      state.bulbs.forEach((host) => dimming.set(host, value));
+      state.bulbs.filter((host) => power.get(host) !== false).forEach((host) => dimming.set(host, value));
       return readBulbBrightness();
+    },
+    readBulbPower: async () => readPower(savedBulbs()),
+    setBulbPower: async (target, on) => {
+      if (state.sync !== "idle") throw new Error("Stop sync to control bulb power.");
+      const hosts = target === null ? savedBulbs() : savedBulbs().filter((host) => host === target);
+      hosts.forEach((host) => power.set(host, on));
+      return readPower(hosts);
     },
     startSync: async () => {
       if (state.bulbs.length === 0 && !state.bardiIp) throw new Error("Add a bulb first: press Find bulbs.");

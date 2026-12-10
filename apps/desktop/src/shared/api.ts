@@ -1,6 +1,6 @@
 // The contract between the main process and the renderer. Types only, plus the channel names: the renderer reaches the
 // main process through `window.ambient` (src/preload), never through Node.js.
-import type { BulbBrightness, FilmSeriesKind, FilmSeriesSuggestion, GameLookName, LookName, LookTuning, SessionState, TitleKind } from "@ambientlight/core";
+import type { BulbBrightness, BulbPower, FilmSeriesKind, FilmSeriesSuggestion, GameLookName, LookName, LookTuning, SessionState, TitleKind } from "@ambientlight/core";
 
 export type { TitleKind } from "@ambientlight/core";
 
@@ -53,6 +53,10 @@ export interface AppState {
   brightness: number;
   /** The bulb's top brightness in % that the setting gives with the current look, rounded. */
   brightnessCap: number;
+  /** The saved response speed, in percent. */
+  responseSpeed: number;
+  /** The response speed after applying the current look, in percent. */
+  effectiveResponseSpeed: number;
 }
 
 /** Used only when adding a bulb. The local key never appears in AppState. */
@@ -158,8 +162,13 @@ export interface AmbientApi {
   setLook(look: LookChoice | null): Promise<AppState>;
   /** Saves the brightness setting (10–150) and applies it while syncing. */
   setBrightness(value: number): Promise<AppState>;
+  /** Saves the response speed (1–100) and applies it while syncing. */
+  setResponseSpeed(value: number): Promise<AppState>;
   readBulbBrightness(): Promise<BulbBrightness[]>;
   setBulbBrightness(value: number): Promise<BulbBrightness[]>;
+  readBulbPower(): Promise<BulbPower[]>;
+  /** A null target applies to all saved bulbs. */
+  setBulbPower(target: string | null, on: boolean): Promise<BulbPower[]>;
   startSync(): Promise<AppState>;
   stopSync(): Promise<AppState>;
   minimizeWindow(): Promise<void>;
@@ -188,8 +197,11 @@ export const CHANNELS = {
   findTitle: "ambient:find-title",
   setLook: "ambient:set-look",
   setBrightness: "ambient:set-brightness",
+  setResponseSpeed: "ambient:set-response-speed",
   readBulbBrightness: "ambient:read-bulb-brightness",
   setBulbBrightness: "ambient:set-bulb-brightness",
+  readBulbPower: "ambient:read-bulb-power",
+  setBulbPower: "ambient:set-bulb-power",
   startSync: "ambient:start-sync",
   stopSync: "ambient:stop-sync",
   minimizeWindow: "ambient:minimize-window",

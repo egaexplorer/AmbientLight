@@ -71,6 +71,13 @@ export function checkBulbBrightness(value: unknown): number {
   return brightnessInRange(value, WIZ_MIN_DIMMING, WIZ_MAX_DIMMING);
 }
 
+export function checkResponseSpeed(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 100) {
+    throw new UserError("Response speed must be a whole number from 1 to 100");
+  }
+  return value;
+}
+
 function brightnessInRange(value: unknown, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
     throw new UserError(`Brightness must be a whole number from ${min} to ${max}`);

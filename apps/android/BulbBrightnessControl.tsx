@@ -3,10 +3,11 @@ import {View} from 'react-native';
 import {type BulbBrightness, type IdleBulbBrightness, summarizeBulbBrightness, WIZ_MAX_DIMMING, WIZ_MIN_DIMMING} from '@ambientlight/core';
 import {Action, colors, Stepper, Text, ui} from './controlsUI';
 
-export function BulbBrightnessControl({hosts, brightness, enabled, canAdjust}: {
+export function BulbBrightnessControl({hosts, brightness, enabled, powerChanging, canAdjust}: {
   hosts: readonly string[];
   brightness: IdleBulbBrightness;
   enabled: boolean;
+  powerChanging: boolean;
   canAdjust(): boolean;
 }) {
   const [bulbs, setBulbs] = useState<BulbBrightness[]>([]);
@@ -17,7 +18,7 @@ export function BulbBrightnessControl({hosts, brightness, enabled, canAdjust}: {
   const pending = useRef<{value: number} | null>(null);
 
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || powerChanging) {
       setReading(false);
       return;
     }
@@ -34,7 +35,7 @@ export function BulbBrightnessControl({hosts, brightness, enabled, canAdjust}: {
       },
     ).finally(() => {if (current) setReading(false);});
     return () => {current = false;};
-  }, [brightness, enabled, hosts, refresh]);
+  }, [brightness, enabled, hosts, powerChanging, refresh]);
 
   function change(value: number) {
     if (!canAdjust() || pending.current?.value === value) return;
@@ -57,15 +58,16 @@ export function BulbBrightnessControl({hosts, brightness, enabled, canAdjust}: {
   const value = target ?? reported.value;
   const valueText = target !== null ? undefined : reported.mixed ? 'Mixed' : value === undefined ? '—' : undefined;
   const detail = !enabled ? 'Adjust bulb brightness when sync is idle.'
+    : powerChanging ? 'Updating bulb power…'
     : reading ? 'Reading bulb brightness…'
     : target !== null ? 'Applying bulb brightness…'
     : reported.notice || (reported.mixed ? 'Move the slider to set one level for all reachable bulbs that are on.' : '');
   return <View style={ui.stack}>
     <Stepper title="Bulb brightness" icon="sun" value={value ?? WIZ_MIN_DIMMING} valueText={valueText}
-      min={WIZ_MIN_DIMMING} max={WIZ_MAX_DIMMING} step={5} disabled={!enabled || reading || reported.value === undefined}
+      min={WIZ_MIN_DIMMING} max={WIZ_MAX_DIMMING} step={5} disabled={!enabled || powerChanging || reading || reported.value === undefined}
       detail={detail} announceDetail onDrag={change} onChange={change}/>
     {!!error && <Text accessibilityLiveRegion="polite" style={[ui.note,{color: colors.warn}]}>{error}</Text>}
-    {!!(reported.notice || error) && <Action title="Refresh bulbs" disabled={!enabled || reading || target !== null}
+    {!!(reported.notice || error) && <Action title="Refresh bulbs" disabled={!enabled || powerChanging || reading || target !== null}
       onPress={() => setRefresh(attempt => attempt + 1)}/>}
   </View>;
 }

@@ -139,12 +139,19 @@ If startup reports `Electron uninstall`, see [desktop setup and recovery](docs/D
   to the plain genre look.
   Use **AI setup** below title search to save your API key before the demo.
 - While sync is idle, **Bulb brightness** on Home adjusts the selected WiZ bulbs that are on as you drag, from
-  10% to 100%. **Mixed** means the bulbs report different levels. Turn on any off bulbs in WiZ, then use
-  **Refresh bulbs**. Start snapshots the adjusted level so Stop returns the bulbs to it.
+  10% to 100%. **Mixed** means the bulbs report different levels. Start snapshots the adjusted level so Stop
+  returns the bulbs to it.
+- **Bulb power** on Home turns the saved bulbs on or off while sync is idle. Use the group buttons or expand
+  **Individual bulbs** to control one. Android supports WiZ, and Windows also includes the configured BARDI bulb.
+  The app checks each bulb's reported power and lists any unconfirmed changes. Stop sync first to use these controls.
+  Start waits for a pending change before taking its restoration snapshot.
 - During sync, **Brightness setting** runs from 10% to 150%. At 100%, the look runs as designed. A setting of 150%
   gives 1.5× the intended brightness, up to the bulb's 100% maximum. Horror can reach about 23%, 45%, or 68%
   at settings of 50%, 100%, or 150%. The control shows your setting separately from the bulb's maximum and saves
   your changes while syncing.
+- **Response speed** on Home sets how quickly the bulbs follow changes on screen. The 1–100% slider saves your
+  setting and applies it during sync. The default is 70%, and 100% removes the software fade. If a game look
+  adjusts the speed, Home shows its effective value below the slider. Capture FPS has its own setting.
 - **Minimize while syncing** (on by default) keeps the app's own window out of the captured picture.
 - **Keyboard shortcuts** change the look without leaving the film or game. They work in any app while I'm bien light
   is open, also minimized. A small popup at the bottom of the screen says what changed, without taking focus.
@@ -452,7 +459,7 @@ The Android [standalone test APK](apps/android/README.md) can read, briefly chan
 
 Android can also discover WiZ bulbs over Wi-Fi. See the [Android runbook](apps/android/README.md#automatic-discovery) for the emulator launch command.
 
-The standalone Android 1.6.5 test APK syncs selected WiZ bulbs at 10 FPS. Adjust **Bulb brightness** before sync, or preview a film or game look and tune it while sharing another app. On Android, Windows, and the CLI, a sync brightness setting of 100% shows the look as designed. Stop restores each bulb’s state from before sync and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb list, applied look and tuning. [Android runbook](apps/android/README.md) · [Android test APK downloads](docs/PROJECT_GUIDE.md#project-files-on-google-drive)
+The standalone Android 1.6.5 test APK on Drive syncs selected WiZ bulbs at 10 FPS. The local 1.6.6 candidate also has **Bulb power** on Home. Adjust **Bulb brightness** before sync, or preview a film or game look and tune it while sharing another app. On Android, Windows, and the CLI, a sync brightness setting of 100% shows the look as designed. Stop restores each bulb’s state from before sync and checks it by readback. Find a film, series or game by title to preview its recommended preset. Successful searches work offline. **Tune with AI** optionally requests a title-specific adjustment using your own Gemini or Groq key. Apply saves the choice. The app remembers your bulb list, applied look and tuning. [Android runbook](apps/android/README.md) · [Android test APK downloads](docs/PROJECT_GUIDE.md#project-files-on-google-drive)
 
 In the Android Look preview, **Illustrative room lighting** shows the same room relit for each preset, including the light reflected from the floor and walls. The photo responds subtly to changes in brightness and warmth. [Look preview](docs/ANDROID_UI_UX.md#phone-tablet-and-android-tv)
 

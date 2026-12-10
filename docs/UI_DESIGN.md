@@ -118,7 +118,9 @@ What backs each control. "IPC" names the `window.ambient` call (see ARCHITECTURE
 | Home | Status pill and stats | `sync:state`, fps and capture ms from `sync:frame` |
 | Home | Film & series / Game / Pick a look | IPC `searchFilmAndSeries` checks both cached sources before `findTitle` applies a recommendation. Game uses `findTitle` with Wikipedia. Preset chips use the shared film and game catalogs. |
 | Home | Bulb brightness while idle (10–100%) | `readBulbBrightness` reads the selected WiZ bulbs. `setBulbBrightness` adjusts them by UDP and shows confirmed levels and per-bulb problems. Start waits for the pending adjustment before taking its restoration snapshot. |
+| Home | Bulb power while idle | `readBulbPower` and `setBulbPower` control saved WiZ bulbs and the configured BARDI bulb together or individually. The group status and expanded bulb list show readback. Pending power and dimming finish before Start takes its snapshot. |
 | Home | Brightness setting during sync (10–150%, 100% = the look as designed) | `setBrightness` saves the setting and applies it through `syncOptionsFor`. Home reports `AppState.brightnessCap` as a separate bulb maximum for the confirmed setting. A BARDI-only setup shows this control while idle too. |
+| Home | Response speed (1–100%) | Below brightness, a native slider shows the saved setting. `setResponseSpeed` saves it as `smoothing` and updates the running session after the user pauses or finishes adjusting. Home shows the effective speed when the applied game look changes it. |
 | Home | Bulbs strip | `bulbs` in the config; Find bulbs opens the dialog |
 | Home | Keyboard shortcuts button | Opens the Shortcuts dialog |
 | Shortcuts | Key table | IPC `getShortcuts` → `GlobalShortcuts.view()`: each action's accelerator and whether `globalShortcut.register` took it |
@@ -127,9 +129,9 @@ What backs each control. "IPC" names the `window.ambient` call (see ARCHITECTURE
 | Find bulbs | Search again | IPC `bulbs.discover` (`discoverBulbs` on every adapter's broadcast address) |
 | Find bulbs | Blink | IPC `bulbs.identify` (`identifyBulb`: flash and restore) |
 | Find bulbs | Add by IP, Use N bulbs | IPC `config.save` (`bulbs`) |
-| Bulbs | Power | IPC `bulbs.power` (`turnOn` / `turnOff`) |
+| Bulbs | Power | Reuse Home's `readBulbPower` and `setBulbPower` calls when this page is built. |
 | Bulbs | Check | IPC `bulbs.check` (`checkBulb` report and verdict) |
-| Tuning | Reaction speed, Scene cut, Updates per second, Colorful areas count more | `smoothing`, `sceneCut`, `fps`, `colorWeighting` |
+| Tuning | Scene cut, Updates per second, Colorful areas count more | `sceneCut`, `fps`, `colorWeighting` |
 | Tuning | Saturation boost, Color depth, Muted green correction, White in pale colors | `calibration.saturationBoost`, `.gamma`, `.mutedGreenCorrection`, `.paleWhite` |
 | Tuning | Max/Min brightness, Color base brightness, Dark scene curve | `calibration.maxDimming`, `.minDimming`, `.colorBaseBrightness`, `.brightnessGamma` |
 | Tuning | White temperature, Use white LEDs below | `calibration.whiteTemp`, `.whiteSaturation` |

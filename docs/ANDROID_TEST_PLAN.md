@@ -122,6 +122,25 @@ the release APK build, and APK signature verification. The Drive upload matches 
 `85426392e562d7750ae80b48174faeee1e3176a3d97af5aa54d4fe98d171525c`. The physical handset slider check remains open.
 [Download the Android 1.6.5 APK](https://drive.google.com/file/d/1GBhqHkery4MbRiWjnwgyeqETg6KI3u2O/view?usp=drivesdk)
 
+## Manual bulb power
+
+Save at least two bulbs with different power states. On Home, verify the group and individual states with an
+independent read. Use **Individual bulbs** to change just one, then use **Turn all off** and **Turn all on**.
+Check that turning a bulb back on keeps its remembered mode and brightness and refreshes **Bulb brightness**.
+Take one bulb offline and confirm that the other responds and Home names the bulb whose change it could not verify.
+Start sync immediately after a power change, then Stop and independently verify the power that was set before Start.
+While sync is active, Home directs the user to stop before changing power. Include the configured BARDI bulb in
+the Windows run and repeat the Android Home controls with a TV remote. Restore the hardware's starting state after testing.
+
+Automated fixtures cover WiZ partial results, an applied command whose reply was lost, BARDI power readback, and
+restoration after a manual power change. The Windows controller test also holds a pending power write while Start
+waits, and checks that another power write is rejected during sync.
+
+The local 1.6.6 build 13 candidate passed all 315 repository tests, Android TypeScript, Gradle JVM tests, release
+assembly, and APK signature verification. Its SHA-256 is `b9cf30144d0b235ae4ba99d6ee23b9f0bb2b33c3f6dd1fcf947fa234dd96e9fa`.
+The Windows Home render check covered one bulb, mixed WiZ and BARDI targets, and the active-sync message.
+Physical bulb and device acceptance for these controls is pending. [Local APK](../apps/android/android/app/build/outputs/apk/release/app-release.apk)
+
 ## Image quality and performance
 
 Use an ordinary local clip with vivid primaries, pale colors, muted green, white, black and rapid cuts. Compare the reported core output with existing color fixtures and judge the room by eye. Record protected playback separately with app, OS and device details. A black frame can also represent a dark scene.

@@ -41,6 +41,12 @@ export class TuyaLight implements SessionLight {
 
   get host(): string { return this.client.host; }
 
+  async power(on?: boolean): Promise<boolean | null> {
+    if (on !== undefined) await this.client.set({ "20": on }).catch(() => undefined);
+    const power = (await this.client.status())[20];
+    return typeof power === "boolean" ? power : null;
+  }
+
   async readState(): Promise<BulbState> {
     const p = await this.client.status();
     if (typeof p[20] !== "boolean" || typeof p[21] !== "string" || typeof p[22] !== "number" ||

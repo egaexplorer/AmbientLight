@@ -105,7 +105,7 @@ Still to do:
 See the [desktop UI design](UI_DESIGN.md) for the screen specs.
 
 1. **Setup wizard:** WiZ app checklist, then find bulbs + `checkBulb` verdict, then display, then done.
-2. **Bulbs page:** list, add by IP, rediscover, Blink, Check report (`checkBulb`), On/Off (`turnOn` / `turnOff`), remove.
+2. **Bulbs page:** list, add by IP, rediscover, Blink, Check report (`checkBulb`), On/Off using the Home power API, and remove.
 3. **Tuning page:** groups Response, Color, Brightness, White. Each control has a reset to its default and a hint from
    the README tuning tips. Changes apply live through `SyncSession.update` (debounced). Advanced collapsed.
 4. **Display picker** (`listDisplays` → `screen`, applied through `update({ capturer })`) and the **tray**:

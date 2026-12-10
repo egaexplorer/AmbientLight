@@ -29,7 +29,7 @@ import { frameLogLine } from "./frame-view";
 import { Overlay } from "./overlay";
 import { GlobalShortcuts } from "./shortcut-keys";
 import { ShortcutActions, SHORTCUTS_FILE_NAME } from "./shortcuts";
-import { checkBardiDeviceId, checkBardiSetup, checkBrightness, checkBulbBrightness, checkBulbList, checkIp, checkLook, checkTitle, checkTitleKind } from "./validate";
+import { checkBardiDeviceId, checkBardiSetup, checkBrightness, checkBulbBrightness, checkBulbList, checkIp, checkLook, checkResponseSpeed, checkTitle, checkTitleKind } from "./validate";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const preloadPath = path.join(here, "../preload/index.cjs");
@@ -161,8 +161,14 @@ function registerIpc(controller: AppController, shortcuts: GlobalShortcuts, keys
   handle(CHANNELS.findTitle, (kind: unknown, title: unknown) => controller.findTitle(checkTitleKind(kind), checkTitle(title)));
   handle(CHANNELS.setLook, (look: unknown) => controller.setLook(checkLook(look)));
   handle(CHANNELS.setBrightness, (value: unknown) => controller.setBrightness(checkBrightness(value)));
+  handle(CHANNELS.setResponseSpeed, (value: unknown) => controller.setResponseSpeed(checkResponseSpeed(value)));
   handle(CHANNELS.readBulbBrightness, () => controller.readBulbBrightness());
   handle(CHANNELS.setBulbBrightness, (value: unknown) => controller.setBulbBrightness(checkBulbBrightness(value)));
+  handle(CHANNELS.readBulbPower, () => controller.readBulbPower());
+  handle(CHANNELS.setBulbPower, (target: unknown, on: unknown) => {
+    if (typeof on !== "boolean") throw new UserError("Choose On or Off for bulb power.");
+    return controller.setBulbPower(target === null ? null : checkIp(target), on);
+  });
   handle(CHANNELS.startSync, () => controller.startSync());
   handle(CHANNELS.stopSync, () => controller.stopSync());
   handle(CHANNELS.minimizeWindow, () => window?.minimize());

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {it} from 'node:test';
 import {Buffer} from 'buffer';
-import {IdleBulbBrightness, type PilotState, type SetPilotParams} from '@ambientlight/core';
+import {IdleBulbBrightness, type PilotState, type SetPilotParams, wizPower} from '@ambientlight/core';
 import {FakeSocket} from '../../../packages/core/test/helpers.js';
 import {runSync} from '../syncTask.js';
 
@@ -16,7 +16,7 @@ const states: PilotState[] = [
 const rgba = Buffer.from([255, 0, 0, 255]).toString('base64');
 const reason = 'Screen sharing ended.';
 
-function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup cancelled', idleDimming?: number) {
+function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup cancelled', idle?: {dimming: number} | {powerOff: string}) {
   const socket = new FakeSocket();
   const originals = new Map(hosts.map((host, index) => [host, states[index]!]));
   const current = new Map(originals);
@@ -63,14 +63,23 @@ function setup(mode: 'normal' | 'restore fails' | 'snapshot missing' | 'startup 
     async finishSync(...result) { finish = result; },
   }, async () => socket);
   const finished = (async () => {
-    if (idleDimming !== undefined) {
+    if (idle && 'dimming' in idle) {
       const idleSocket = new FakeSocket();
       idleSocket.responder = socket.responder;
       const brightness = new IdleBulbBrightness(async () => idleSocket);
-      const adjustment = brightness.change(hosts, idleDimming);
+      const adjustment = brightness.change(hosts, idle.dimming);
       await brightness.finish();
       const levels = await adjustment;
-      assert.equal(levels.filter(level => level.status === 'on' && level.value === idleDimming).length, 3);
+      assert.equal(levels.filter(level => level.status === 'on' && level.value === idle.dimming).length, 3);
+    } else if (idle && 'powerOff' in idle) {
+      const idleSocket = new FakeSocket();
+      idleSocket.responder = packet => {
+        const {method, params} = JSON.parse(packet.message) as {method: string; params: SetPilotParams};
+        if (method === 'getPilot') return socket.responder?.(packet);
+        current.set(packet.address, {...current.get(packet.address), ...params});
+        return [{address: packet.address, text: JSON.stringify({method, result: {success: true}})}];
+      };
+      assert.deepEqual(await wizPower([idle.powerOff], async () => idleSocket, false), [{host: idle.powerOff, state: false}]);
     }
     await run();
   })().finally(() => clearTimeout(deadline));
@@ -93,13 +102,21 @@ it('fans one captured frame out to four bulbs and verifies each original state o
 });
 
 it('restores the last idle adjustment when screen sync stops', async () => {
-  const run = setup('normal', 82);
+  const run = setup('normal', {dimming: 82});
   await run.finished;
   const expected = new Map(hosts.map((host, index) => {
     const state = states[index]!;
     return [host, state.state ? {...state, dimming: 82} : state];
   }));
   assert.deepEqual(run.current, expected);
+  assert.equal(run.finish?.[2], 'verified');
+});
+
+it('restores a bulb that was manually powered off before screen sync', async () => {
+  const run = setup('normal', {powerOff: hosts[1]!});
+  await run.finished;
+  assert.deepEqual(run.restores.get(hosts[1]!), {state: false});
+  assert.equal(run.current.get(hosts[1]!)?.state, false);
   assert.equal(run.finish?.[2], 'verified');
 });
 

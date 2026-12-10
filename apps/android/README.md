@@ -1,6 +1,6 @@
 # Android test app
 
-The standalone APK (version 1.6.5, build 12) adjusts WiZ bulb brightness before sync and syncs the selected bulbs with the same screen color. An upgrade keeps your saved bulbs and tuning. Join the same LAN and enable WiZ local communication and Allow All Control. [Test APK downloads](../../docs/PROJECT_GUIDE.md#project-files-on-google-drive)
+The latest APK on Drive (1.6.5, build 12) adjusts WiZ bulb brightness before sync and syncs the selected bulbs with the same screen color. The local 1.6.6 candidate (build 13) adds the Android TV preview and **Bulb power** on Home. An upgrade keeps your saved bulbs and tuning. Join the same LAN and enable WiZ local communication and Allow All Control. [Test APK downloads](../../docs/PROJECT_GUIDE.md#project-files-on-google-drive) · [Power test record](../../docs/ANDROID_TEST_PLAN.md#manual-bulb-power)
 
 ## Run on Windows
 
@@ -53,7 +53,9 @@ Open **Choose bulbs → Capture diagnostics → Start screen capture** to inspec
 
 Open the wide look card, choose **Film & series**, **Game** or **No look**, then preview a tile. Back discards the candidate. Apply saves it and updates the current session. Preview uses a bundled photo, illustrative swatches and the shared look’s cap, white temperature and response. Screen content stays private.
 
-While sync is idle, drag **Bulb brightness** or use its step buttons to adjust the selected WiZ bulbs that are on, from 10% to 100%. **Mixed** means the bulbs report different levels. Turn on any off bulbs in WiZ, then use **Refresh bulbs**. Stop returns the bulbs to the level they had when sync started.
+While sync is idle, drag **Bulb brightness** or use its step buttons to adjust the selected WiZ bulbs that are on, from 10% to 100%. **Mixed** means the bulbs report different levels. Stop returns the bulbs to the level they had when sync started.
+
+The current source build adds **Bulb power** on Home. Turn all saved WiZ bulbs on or off, or open **Individual bulbs** to control one. Home reports each verified power state and names bulbs that could not confirm a change. Stop sync before using power. If you start sync after a power command, the app waits for its readback before starting capture.
 
 During sync, drag **Brightness setting** or use its step buttons to change the saved 10–150% setting. At 100% the look runs as designed. At 150% it reaches 1.5× its intended peak, up to the bulb's 100% maximum. The slider and preview show your setting separately from the bulb's maximum. The sync setting applies when you release the slider. The response slider and step buttons cover 1–100%. A fast or calm game look can adjust the effective response. First run uses 100% brightness, 70% response and No look.
 
